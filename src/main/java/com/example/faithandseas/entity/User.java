@@ -29,6 +29,9 @@ public class User {
     private String providerId;
     @Column(name = "role", nullable = false)
     private String role;
+    @Column(name = "status", nullable = false)
+    private String status = "ACTIVE";
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 }

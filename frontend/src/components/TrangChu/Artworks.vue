@@ -1,6 +1,5 @@
 <template>
-  <div class="artworks-page">
-    <!-- Header Section -->
+  <div class="artworks-page " style="margin-top: 5rem";>
     <div class="page-header text-center">
       <span class="sub-title">Bộ Sưu Tập Chính</span>
       <h1 class="main-title">Tác Phẩm Đương Đại</h1>
@@ -8,233 +7,232 @@
     </div>
 
     <div class="container">
-      <!-- ARTWORK LIST -->
       <div class="artwork-list">
-        <!-- Loop qua mảng visibleArtworks (mảng đã cắt) -->
-        <!-- Logic ZigZag: index chẵn thì row thường, lẻ thì row-reverse -->
         <div v-for="(art, index) in visibleArtworks"
              :key="art.id"
-             class="row artwork-item reveal-element"
-             :class="[
-               index % 2 !== 0 ? 'flex-row-reverse' : '',
-               'reveal-up'
-             ]">
+             class="row artwork-item reveal-element reveal-up"
+             :class="{ 'flex-row-reverse': index % 2 !== 0 }">
 
-          <!-- Cột Hình Ảnh -->
           <div class="col-lg-7 col-md-12 artwork-image-col">
-            <div class="image-wrapper">
-              <img :src="art.url" class="artwork-img" :alt="art.title">
+            <div class="image-wrapper shadow-elegant" @click="goToDetail(art.id)">
+              <img :src="art.imageUrl" class="artwork-img" :alt="art.title">
 
-              <!-- Overlay Icons (Like, Comment, View) -->
               <div class="interaction-overlay">
+                <div class="view-discovery">Khám phá tác phẩm</div>
+
                 <div class="stats-group">
                   <div class="stat-item">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-eye"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                    <span>{{ art.views }}</span>
+                    <i class="fas fa-heart"></i>
+                    <span>{{ art.likeCount || 0 }}</span>
                   </div>
-                </div>
-
-                <div class="action-group">
-                  <button class="icon-btn like-btn">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-heart"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
-                  </button>
-                  <button class="icon-btn comment-btn">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-message-circle"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
-                  </button>
+                  <div class="stat-item">
+                    <i class="fas fa-eye"></i>
+                    <span>{{ art.viewCount || 0 }}</span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Cột Nội Dung -->
           <div class="col-lg-5 col-md-12 artwork-content-col d-flex align-items-center">
-            <div class="content-inner" :class="{ 'text-end': index % 2 !== 0, 'text-start': index % 2 === 0 }">
-              <span class="art-category">{{ art.category }}</span>
+            <div class="content-inner" :class="index % 2 !== 0 ? 'text-end' : 'text-start'">
+              <span class="art-category">{{ art.collectionTitle || 'Faith & Seas' }}</span>
               <h2 class="art-title">{{ art.title }}</h2>
-              <div class="artist-name">Artist: {{ art.artist }}</div>
-              <p class="art-desc">{{ art.description }}</p>
-              <button class="btn-detail">Xem chi tiết</button>
+              <div class="artist-name">Artist: {{ art.artistName || 'Nguyễn Văn Tùng' }}</div>
+
+              <div class="description-box">
+                <p class="art-desc" :class="{ 'expanded': expandedIds.includes(art.id) }">
+                  {{ art.description }}
+                </p>
+                <button v-if="art.description?.length > 150"
+                        @click="toggleReadMore(art.id)"
+                        class="btn-read-more">
+                  {{ expandedIds.includes(art.id) ? 'Thu gọn nội dung' : 'Đọc thêm cảm nhận...' }}
+                </button>
+              </div>
+
+              <div class="mt-4">
+                <div class="detail-link-wrapper">
+                  <button class="btn-minimal-arrow" @click="goToDetail(art.id)">
+                    <span class="text">Khám phá tác phẩm</span>
+                    <span class="arrow-line"></span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- LOAD MORE BUTTON -->
-      <div v-if="visibleCount < allArtworks.length" class="load-more-container text-center reveal-element reveal-up">
+      <div v-if="visibleCount < allArtworks.length" class="load-more-container text-center mt-5">
         <button class="btn-load-more" @click="loadMore">
-          <span class="text">Xem thêm bộ sưu tập</span>
-          <span class="icon">↓</span>
+          Tải thêm tác phẩm <span class="ms-2">↓</span>
         </button>
       </div>
-
     </div>
   </div>
 </template>
-
 <script setup>
+import { useRouter } from 'vue-router';
+const router = useRouter();
+
+const goToDetail = (id) => {
+  // Điều hướng sang /details/1, /details/2...
+  router.push({ name: 'Detail', params: { id: id } });
+};
 import { ref, computed, onMounted, nextTick } from 'vue';
+import axios from 'axios';
 
-// --- DATA ---
-// Anh đã lấy link ảnh em gửi và tạo data giả lập
-const allArtworks = ref([
-  {
-    id: 1,
-    url: 'https://res.cloudinary.com/dboqvs1mt/image/upload/v1767807632/108_egeqhu.jpg',
-    title: 'Giấc Mơ Màu Lam',
-    category: 'Sơn Dầu',
-    artist: 'Lê Thiết Cương',
-    description: 'Bức tranh là sự pha trộn giữa thực tại và mộng tưởng, nơi màu xanh lam chiếm hữu không gian.',
-    views: '1.2k'
-  },
-  {
-    id: 2,
-    url: 'https://res.cloudinary.com/dboqvs1mt/image/upload/v1767807630/116_vr2wsq.jpg',
-    title: 'Chiều Thu Hà Nội',
-    category: 'Màu Nước',
-    artist: 'Phạm Luận',
-    description: 'Góc phố nhỏ với những tán cây chuyển màu, gợi nhớ về những ký ức không tên.',
-    views: '850'
-  },
-  {
-    id: 3,
-    url: 'https://res.cloudinary.com/dboqvs1mt/image/upload/v1767807630/115_dqu6hs.jpg',
-    title: 'Sự Tĩnh Lặng',
-    category: 'Trừu Tượng',
-    artist: 'Nguyễn Trung',
-    description: 'Không gian tĩnh mịch được thể hiện qua những nét cọ mạnh mẽ nhưng đầy cảm xúc.',
-    views: '2.1k'
-  },
-  {
-    id: 4,
-    url: 'https://res.cloudinary.com/dboqvs1mt/image/upload/v1767807630/114_m9acs6.jpg',
-    title: 'Dáng Hình Em',
-    category: 'Chân Dung',
-    artist: 'Bùi Xuân Phái',
-    description: 'Vẻ đẹp của người phụ nữ Á Đông được khắc họa qua ánh mắt và bờ vai.',
-    views: '3.4k'
-  },
-  {
-    id: 5,
-    url: 'https://res.cloudinary.com/dboqvs1mt/image/upload/v1767807630/113_fdbyi4.jpg',
-    title: 'Hoàng Hôn Trên Biển',
-    category: 'Phong Cảnh',
-    artist: 'Trần Lưu Hậu',
-    description: 'Sự giao thoa giữa ánh sáng mặt trời cuối ngày và mặt biển bao la.',
-    views: '920'
-  },
-  // --- Các item sẽ hiện khi bấm Xem Thêm ---
-  {
-    id: 6,
-    url: 'https://res.cloudinary.com/dboqvs1mt/image/upload/v1767807630/112_nkm9pw.jpg',
-    title: 'Ký Ức Tuổi Thơ',
-    category: 'Sơn Mài',
-    artist: 'Thành Chương',
-    description: 'Những mảng màu rực rỡ tái hiện lại những trò chơi dân gian thuở nhỏ.',
-    views: '1.5k'
-  },
-  {
-    id: 7,
-    url: 'https://res.cloudinary.com/dboqvs1mt/image/upload/v1767807630/111_pgtpwq.jpg',
-    title: 'Hoa Sen Mùa Hạ',
-    category: 'Lụa',
-    artist: 'Nguyễn Phan Chánh',
-    description: 'Vẻ đẹp thanh tao, thuần khiết của loài hoa sen trong bùn lầy.',
-    views: '4.1k'
-  },
-  {
-    id: 8,
-    url: 'https://res.cloudinary.com/dboqvs1mt/image/upload/v1767807629/110_ypdfni.jpg',
-    title: 'Phố Cổ',
-    category: 'Ký Họa',
-    artist: 'Bùi Xuân Phái',
-    description: 'Những mái ngói rêu phong, những bức tường vàng cũ kỹ đặc trưng của Hà Nội.',
-    views: '2.8k'
-  },
-  {
-    id: 9,
-    url: 'https://res.cloudinary.com/dboqvs1mt/image/upload/v1767807629/109_akya6t.jpg',
-    title: 'Mùa Xuân Về',
-    category: 'Acrylic',
-    artist: 'Đặng Xuân Hòa',
-    description: 'Sự sinh sôi nảy nở của vạn vật khi mùa xuân chạm ngõ.',
-    views: '1.1k'
-  },
-  {
-    id: 10,
-    url: 'https://res.cloudinary.com/dboqvs1mt/image/upload/v1767807629/107_li4pxw.jpg',
-    title: 'Vũ Điệu Ánh Sáng',
-    category: 'Nghệ Thuật Số',
-    artist: 'Trẻ',
-    description: 'Sự kết hợp giữa công nghệ và hội họa tạo nên hiệu ứng thị giác độc đáo.',
-    views: '5.6k'
-  },
-  {
-    id: 11,
-    url: 'https://res.cloudinary.com/dboqvs1mt/image/upload/v1767807625/106_nbbrif.jpg',
-    title: 'Đêm Đầy Sao',
-    category: 'Sơn Dầu',
-    artist: 'Hồng Việt Dũng',
-    description: 'Một bầu trời đêm tĩnh lặng, nơi những ngôi sao dẫn lối cho tâm hồn.',
-    views: '3.3k'
-  },
-  {
-    id: 12,
-    url: 'https://res.cloudinary.com/dboqvs1mt/image/upload/v1767807625/93_rcjmzf.jpg',
-    title: 'Bến Vắng',
-    category: 'Màu Nước',
-    artist: 'Đỗ Quang Em',
-    description: 'Con thuyền neo đậu bến sông, gợi cảm giác cô đơn nhưng bình yên.',
-    views: '1.9k'
+const allArtworks = ref([]);
+const visibleCount = ref(5);
+const expandedIds = ref([]); // Mảng lưu các ID đang mở rộng bài viết
+
+const fetchArtworks = async () => {
+  try {
+    const res = await axios.get('/api/artworks');
+    allArtworks.value = res.data;
+    nextTick(() => initScrollObserver());
+  } catch (error) {
+    console.error("Lỗi:", error);
   }
-]);
+};
 
-// --- LOGIC HIỂN THỊ & LOAD MORE ---
-const visibleCount = ref(5); // Khống chế 5 tác phẩm ban đầu
-
-const visibleArtworks = computed(() => {
-  return allArtworks.value.slice(0, visibleCount.value);
-});
+const visibleArtworks = computed(() => allArtworks.value.slice(0, visibleCount.value));
 
 const loadMore = () => {
-  // Khi bấm xem thêm, tăng số lượng lên tối đa (hoặc +5 tùy ý em)
-  // Ở đây anh cho hiện hết luôn như em yêu cầu
-  visibleCount.value = allArtworks.value.length;
-
-  // Đợi DOM cập nhật xong thì chạy lại observer cho các phần tử mới
-  nextTick(() => {
-    initScrollObserver();
-  });
+  visibleCount.value += 5;
+  nextTick(() => initScrollObserver());
 };
 
-// --- LOGIC SCROLL ANIMATION ---
-const initScrollObserver = () => {
-  const observerOptions = {
-    root: null,
-    threshold: 0.15,
-    rootMargin: "0px 0px -50px 0px"
-  };
+const toggleReadMore = (id) => {
+  if (expandedIds.value.includes(id)) {
+    expandedIds.value = expandedIds.value.filter(i => i !== id);
+  } else {
+    expandedIds.value.push(id);
+  }
+};
 
+const initScrollObserver = () => {
   const observer = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('active');
-        // observer.unobserve(entry.target); // Có thể bỏ comment nếu muốn chỉ animation 1 lần
-      }
+      if (entry.isIntersecting) entry.target.classList.add('active');
     });
-  }, observerOptions);
-
-  // Chỉ observe những phần tử chưa có class active
-  document.querySelectorAll('.reveal-element:not(.active)').forEach(el => observer.observe(el));
+  }, { threshold: 0.1 });
+  document.querySelectorAll('.reveal-element').forEach(el => observer.observe(el));
 };
 
-onMounted(() => {
-  initScrollObserver();
-});
+onMounted(fetchArtworks);
 </script>
 
 <style scoped>
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500&display=swap');
+/* WRAPPER CHO NÚT */
+.detail-link-wrapper {
+  margin-top: 30px;
+}
 
+.btn-minimal-arrow {
+  background: none;
+  border: none;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.4s ease;
+}
+
+/* PHẦN CHỮ */
+.btn-minimal-arrow .text {
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-weight: 500;
+  color: #111;
+  margin-right: 15px;
+  transition: all 0.4s ease;
+}
+
+/* ĐƯỜNG MŨI TÊN THANH MẢNH */
+.btn-minimal-arrow .arrow-line {
+  position: relative;
+  width: 20px;
+  height: 1px;
+  background-color: #111;
+  transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+/* TẠO ĐẦU MŨI TÊN BẰNG PSEUDO-ELEMENT */
+.btn-minimal-arrow .arrow-line::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  border-right: 1px solid #111;
+  border-top: 1px solid #111;
+  transform: rotate(45deg);
+  transition: all 0.4s ease;
+}
+
+/* HIỆU ỨNG HOVER MƯỢT MÀ */
+.btn-minimal-arrow:hover .text {
+  color: #888;
+  letter-spacing: 3px; /* Giãn chữ nhẹ nhàng */
+}
+
+.btn-minimal-arrow:hover .arrow-line {
+  width: 60px; /* Kéo dài đường line khi hover */
+  background-color: #888;
+}
+
+.btn-minimal-arrow:hover .arrow-line::after {
+  border-color: #888;
+}
+
+/* Đảm bảo căn lề phù hợp với layout zigzag */
+.text-end .btn-minimal-arrow {
+  flex-direction: row-reverse;
+}
+.text-end .btn-minimal-arrow .text {
+  margin-right: 0;
+  margin-left: 15px;
+}
+.text-end .btn-minimal-arrow .arrow-line {
+  transform: rotate(180deg); /* Đảo chiều mũi tên cho bên phải */
+}
+.text-end .btn-minimal-arrow:hover .arrow-line {
+  width: 60px;
+}
+
+/* Khống chế nội dung bài viết */
+.art-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 3; /* Giới hạn 3 dòng */
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: all 0.5s ease;
+}
+.art-desc.expanded {
+  -webkit-line-clamp: unset;
+}
+.btn-read-more {
+  background: none; border: none; color: #888;
+  font-size: 0.8rem; cursor: pointer; text-decoration: underline;
+}
+
+/* Hover Overlay */
+.image-wrapper { position: relative; overflow: hidden; }
+.interaction-overlay {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0,0,0,0.4);
+  display: flex; justify-content: center; align-items: center;
+  opacity: 0; transition: 0.3s;
+}
+.image-wrapper:hover .interaction-overlay { opacity: 1; }
+.stats-group { color: #fff; font-size: 1.5rem; display: flex; gap: 20px; }
 .artworks-page {
   padding-top: 120px; /* Cách Navbar fixed */
   padding-bottom: 80px;

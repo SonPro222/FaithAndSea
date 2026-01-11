@@ -10,11 +10,10 @@ import java.util.List;
 
 @Repository
 public interface PostRepository extends JpaRepository<Post, Long> {
+    List<Post> findByArtworkId(Long artworkId);
 
-    // Tìm kiếm bài viết theo tiêu đề hoặc nội dung (chứa từ khóa)
     List<Post> findByTitleContainingIgnoreCaseOrContentContainingIgnoreCase(String title, String content);
-
-    // Tìm kiếm bài viết dựa trên: Tiêu đề bài viết OR Tên họa sĩ OR Tên tác phẩm của họa sĩ đó
+    List<Post> findByArtistId(Long artistId);
     @Query("SELECT DISTINCT p FROM Post p " +
             "LEFT JOIN p.artist a " +
             "LEFT JOIN Artwork aw ON aw.artist.id = a.id " +

@@ -12,5 +12,6 @@ public class UserDTO {
     private String provider;
     private String providerId;
     private String role;
+    private String status;
     private LocalDateTime createdAt;
 }

@@ -14,6 +14,7 @@ public class UserMapper {
         dto.setProvider(entity.getProvider());
         dto.setProviderId(entity.getProviderId());
         dto.setRole(entity.getRole());
+        dto.setStatus(entity.getStatus());
         dto.setCreatedAt(entity.getCreatedAt());
         return dto;
     }
@@ -27,6 +28,7 @@ public class UserMapper {
         entity.setProvider(dto.getProvider());
         entity.setProviderId(dto.getProviderId());
         entity.setRole(dto.getRole());
+        entity.setStatus(dto.getStatus());
         entity.setCreatedAt(dto.getCreatedAt());
         return entity;
     }

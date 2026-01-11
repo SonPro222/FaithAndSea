@@ -25,9 +25,9 @@
             <li class="nav-item">
               <router-link to="/favorite" class="nav-link">Yêu Thích</router-link>
             </li>
-            <li class="nav-item">
-              <router-link to="/details/1" class="nav-link">Chi tiết</router-link>
-            </li>
+<!--            <li class="nav-item">-->
+<!--              <router-link to="/details/1" class="nav-link">Chi tiết</router-link>-->
+<!--            </li>-->
             <li class="nav-item">
               <router-link to="/admin" class="nav-link">Quản Lý Bài Viết</router-link>
             </li>

@@ -15,8 +15,15 @@ public class Post {
     private String title;
     @Column(name = "content", columnDefinition = "NVARCHAR(MAX)")
     private String content;
-    @Column(name = "thumbnail_url")
-    private String thumbnailUrl;
+    // Bài viết về tác phẩm
+    @ManyToOne
+    @JoinColumn(name = "artwork_id")
+    private Artwork artwork;
+
+    // Bài viết về bộ sưu tập
+    @ManyToOne
+    @JoinColumn(name = "collection_id")
+    private Collection collection;
     @ManyToOne @JoinColumn(name = "artist_id")
     private Artist artist;
     @ManyToOne @JoinColumn(name = "created_by", nullable = false)
