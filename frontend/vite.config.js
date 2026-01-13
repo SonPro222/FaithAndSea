@@ -10,13 +10,6 @@ export default defineConfig({
     ],
     server: {
         port: 5173,
-        proxy: {
-            '/api': {
-                target: 'http://localhost:8080',
-                changeOrigin: true, // QUAN TRỌNG: Giả lập request đến từ chính 8080
-                secure: false,      // Tắt kiểm tra SSL (nếu chạy http thường)
-            }
-        }
     },
     resolve: {
         alias: {
