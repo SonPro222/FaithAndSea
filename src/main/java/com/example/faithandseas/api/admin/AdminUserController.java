@@ -1,4 +1,4 @@
-package com.example.faithandseas.api;
+package com.example.faithandseas.api.admin;
 
 import com.example.faithandseas.dto.UserDTO;
 import com.example.faithandseas.service.UserService;
@@ -38,4 +38,5 @@ public class AdminUserController {
     public ResponseEntity<UserDTO> demoteToUser(@PathVariable Long id) {
         return ResponseEntity.ok(userService.demoteToUser(id));
     }
+
 }

@@ -45,7 +45,9 @@ public class Artwork {
     @Column(name = "year_created")
     private Integer yearCreated;
     // ==============================
-
+    @Column(name = "hero_display_order")
+    private Integer heroDisplayOrder = 0;
+    // 👆👆👆
     @ManyToOne
     @JoinColumn(name = "artist_id", nullable = false)
     private Artist artist;

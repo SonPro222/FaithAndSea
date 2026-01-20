@@ -26,4 +26,8 @@ public interface ArtWorkService {
     void increaseViewCount(Long artworkId);
 
     ArtistProfileDTO getArtistProfile(Long artistId);
+    List<ArtworkDTO> getLatestByYearCreated();
+    List<ArtworkDTO> getArtworksOrderByYearCreatedDesc();
+    List<ArtworkDTO> getFeaturedArtworks();
+    void updateHeroDisplay(Long id, Integer order);
 }

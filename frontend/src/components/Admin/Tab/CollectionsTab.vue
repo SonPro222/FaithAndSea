@@ -27,10 +27,10 @@
           <input v-model="searchQuery" type="text" class="search-input" placeholder="Tìm bộ sưu tập...">
         </div>
 
-        <button v-if="viewMode === 'list'" class="btn-create-new" @click="openModal('create')">
+        <button v-if="viewMode === 'list'" class="btn-create-new" @click="openModal('create', null)">
           + Thêm BST Mới
         </button>
-        <button v-if="viewMode === 'details'" class="btn-create-new" @click="openArtworkModal('create')">
+        <button v-if="viewMode === 'details'" class="btn-create-new" @click="openArtworkModal('create', null)">
           + Thêm Tác Phẩm
         </button>
       </div>
@@ -214,51 +214,82 @@
 </template>
 
 <script setup lang="ts">
+/* --- 1. Imports --- */
 import axios from 'axios';
 import { ref, onMounted, computed } from 'vue';
 
-// --- State ---
+/* --- 2. Interfaces --- */
+interface Collection {
+  id?: number;
+  title: string;
+  description: string;
+  thumbnailUrl: string;
+  createdAt?: string;
+}
+interface Artwork {
+  id?: number;
+  title: string;
+  imageUrl: string;
+  artistId: number;
+  collectionId: number | null;
+  medium?: string;
+  material?: string;
+  widthCm?: number;
+  heightCm?: number;
+  depthCm?: number;
+  yearCreated?: number;
+}
+interface Artist { id: number; name: string; }
+
+/* --- 3. State & Configuration --- */
 const viewMode = ref<'list' | 'details'>('list');
-const collections = ref([]);
-const artworks = ref([]);
-const artists = ref([]);
-const selectedCol = ref(null);
 const loading = ref(false);
 const searchQuery = ref('');
+
+// Data Lists
+const collections = ref<Collection[]>([]);
+const artworks = ref<Artwork[]>([]);
+const artists = ref<Artist[]>([]);
+const selectedCol = ref<Collection | null>(null);
 
 // Modals State
 const showModal = ref(false);
 const showArtModal = ref(false);
 const modalMode = ref('create');
 const artModalMode = ref('create');
-const formData = ref({});
-const formArt = ref<any>({}); // Dùng any để tránh lỗi typescript khi thêm trường mới
 
-// --- Computed ---
+// Forms Data
+const formData = ref<Partial<Collection>>({});
+const formArt = ref<Partial<Artwork>>({});
+
+/* --- 4. Computed Properties --- */
 const filteredCollections = computed(() => {
   if (!searchQuery.value) return collections.value;
   const q = searchQuery.value.toLowerCase();
   return collections.value.filter(c => c.title.toLowerCase().includes(q));
 });
 
-// --- API Actions ---
+/* --- 5. API Actions (HTTP Requests) --- */
+
+// Helper: Tải dữ liệu ban đầu (Public API)
 const fetchData = async () => {
   loading.value = true;
   try {
     const [resCol, resArt] = await Promise.all([
-      axios.get('/api/collections'),
-      axios.get('/api/artists')
+      axios.get('/api/collections'), // Public
+      axios.get('/api/artists')      // Public
     ]);
     collections.value = resCol.data;
     artists.value = resArt.data;
-  } catch (e) { console.error(e); }
+  } catch (e) { console.error("Lỗi tải data:", e); }
   finally { loading.value = false; }
 };
 
-const viewArtworks = async (col) => {
+const viewArtworks = async (col: Collection) => {
   selectedCol.value = col;
   loading.value = true;
   try {
+    // API Public để xem tranh trong BST
     const res = await axios.get(`/api/artworks/collection/${col.id}`);
     artworks.value = res.data;
     viewMode.value = 'details';
@@ -266,73 +297,100 @@ const viewArtworks = async (col) => {
   finally { loading.value = false; }
 };
 
+// --- CRUD: Collection (Admin API) ---
+const saveData = async () => {
+  try {
+    if (modalMode.value === 'create') {
+      // POST /api/admin/collections
+      await axios.post('/api/admin/collections', formData.value);
+    } else {
+      // PUT /api/admin/collections/{id}
+      await axios.put(`/api/admin/collections/${formData.value.id}`, formData.value);
+    }
+    alert("Lưu BST thành công!");
+    closeModal();
+    fetchData();
+  } catch(e) {
+    console.error(e);
+    alert("Lỗi khi lưu dữ liệu.");
+  }
+};
+
+const deleteItem = async (id: number) => {
+  if(confirm("Bạn có chắc chắn muốn xóa BST này? (Các tác phẩm bên trong sẽ không bị xóa mà chỉ bị gỡ khỏi BST)")) {
+    try {
+      // DELETE /api/admin/collections/{id}
+      await axios.delete(`/api/admin/collections/${id}`);
+      fetchData();
+    }
+    catch(e) { alert("Lỗi xóa BST."); }
+  }
+};
+
+// --- CRUD: Artwork inside Collection (Admin API) ---
+const saveArtwork = async () => {
+  try {
+    // Gắn ID BST đang chọn vào tác phẩm
+    const payload = { ...formArt.value, collectionId: selectedCol.value?.id };
+
+    if (artModalMode.value === 'create') {
+      // POST /api/admin/artworks
+      await axios.post('/api/admin/artworks', payload);
+    } else {
+      // PUT /api/admin/artworks/{id}
+      await axios.put(`/api/admin/artworks/${payload.id}`, payload);
+    }
+    alert("Lưu tác phẩm thành công!");
+    closeArtModal();
+    if (selectedCol.value) viewArtworks(selectedCol.value); // Reload list
+  } catch(e) { alert("Lỗi lưu tác phẩm."); }
+};
+
+const deleteArtwork = async (id: number) => {
+  if(confirm("Xóa tác phẩm này khỏi hệ thống?")) {
+    try {
+      // DELETE /api/admin/artworks/{id}
+      await axios.delete(`/api/admin/artworks/${id}`);
+      if (selectedCol.value) viewArtworks(selectedCol.value);
+    }
+    catch(e) { alert("Lỗi xóa tác phẩm."); }
+  }
+};
+
+/* --- 6. UI & Helper Methods --- */
 const goBack = () => {
   viewMode.value = 'list';
   selectedCol.value = null;
   fetchData();
 };
 
-// --- CRUD Collection ---
-const openModal = (mode, item) => {
+const openModal = (mode: string, item: any) => {
   modalMode.value = mode;
   formData.value = mode === 'edit' ? { ...item } : { title: '', description: '', thumbnailUrl: '' };
   showModal.value = true;
 };
 const closeModal = () => showModal.value = false;
 
-const saveData = async () => {
-  try {
-    if (modalMode.value === 'create') await axios.post('/api/collections', formData.value);
-    else await axios.put(`/api/collections/${formData.value.id}`, formData.value);
-    alert("Thành công!"); closeModal(); fetchData();
-  } catch(e) { alert("Lỗi khi lưu dữ liệu."); }
-};
-
-const deleteItem = async (id) => {
-  if(confirm("Bạn có chắc chắn muốn xóa BST này? (Các tác phẩm bên trong sẽ không bị xóa mà chỉ bị gỡ khỏi BST)")) {
-    try { await axios.delete(`/api/collections/${id}`); fetchData(); }
-    catch(e) { alert("Lỗi xóa."); }
-  }
-};
-
-// --- CRUD Artwork (Contextual) ---
-const openArtworkModal = (mode, item) => {
+const openArtworkModal = (mode: string, item: any) => {
   artModalMode.value = mode;
-  // Khởi tạo đầy đủ các trường mới khi tạo/sửa
   if (mode === 'edit') {
     formArt.value = { ...item };
   } else {
     formArt.value = {
-      title: '', imageUrl: '', artistId: null, yearCreated: 2024,
-      widthCm: null, heightCm: null, depthCm: null, material: '', medium: ''
+      title: '', imageUrl: '', artistId: null as any, yearCreated: 2024,
+      widthCm: undefined, heightCm: undefined, depthCm: undefined, material: '', medium: ''
     };
   }
   showArtModal.value = true;
 };
 const closeArtModal = () => showArtModal.value = false;
 
-const saveArtwork = async () => {
-  try {
-    const payload = { ...formArt.value, collectionId: selectedCol.value.id };
-    if (artModalMode.value === 'create') await axios.post('/api/artworks', payload);
-    else await axios.put(`/api/artworks/${payload.id}`, payload);
-    alert("Lưu tác phẩm thành công!");
-    closeArtModal();
-    viewArtworks(selectedCol.value); // Reload list
-  } catch(e) { alert("Lỗi lưu tác phẩm."); }
-};
+const formatDate = (str: string | undefined) => str ? new Date(str).toLocaleDateString('vi-VN') : '';
 
-const deleteArtwork = async (id) => {
-  if(confirm("Xóa tác phẩm này khỏi hệ thống?")) {
-    try { await axios.delete(`/api/artworks/${id}`); viewArtworks(selectedCol.value); }
-    catch(e) { alert("Lỗi xóa tác phẩm."); }
-  }
-};
-
-// Helper
-const formatDate = (str) => str ? new Date(str).toLocaleDateString('vi-VN') : '';
-
-onMounted(() => fetchData());
+/* --- 7. Lifecycle Hooks --- */
+onMounted(() => {
+  fetchData();
+});
 </script>
 
 <style scoped>

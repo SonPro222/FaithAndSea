@@ -18,6 +18,10 @@ public class PostDTO {
     private String status;
     private Integer viewCount;
     // Hai trường quan trọng bổ sung
+
+    private Long artworkId;
+    private Long collectionId;
+
     private String imageUrl; // Ảnh đại diện dựa theo loại bài viết
     private LocalDateTime createdAt;
 }

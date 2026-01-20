@@ -1,4 +1,4 @@
-package com.example.faithandseas.api;
+package com.example.faithandseas.api.user;
 
 import com.example.faithandseas.dto.CommentDTO;
 import com.example.faithandseas.service.CommentService;
@@ -15,21 +15,22 @@ public class CommentController {
 
     private final CommentService commentService;
 
-    // 1. Gửi bình luận mới
-    @PostMapping
-    public ResponseEntity<CommentDTO> postComment(@RequestBody CommentDTO dto) {
-        return ResponseEntity.ok(commentService.addComment(dto));
-    }
-
-    // 2. Lấy danh sách bình luận của một Artwork
+    // 1. Xem danh sách bình luận của một Artwork (Ai cũng xem được)
     @GetMapping("/artwork/{artworkId}")
     public ResponseEntity<List<CommentDTO>> getArtworkComments(@PathVariable Long artworkId) {
         return ResponseEntity.ok(commentService.getCommentsByArtwork(artworkId));
     }
 
-    // 3. Xóa bình luận
+    // 2. User viết bình luận mới (User đã đăng nhập)
+    @PostMapping
+    public ResponseEntity<CommentDTO> postComment(@RequestBody CommentDTO dto) {
+        return ResponseEntity.ok(commentService.addComment(dto));
+    }
+
+    // 3. User xóa bình luận CỦA CHÍNH MÌNH
+    // Cần userId để service check xem có đúng là chủ nhân không
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> deleteComment(@PathVariable Long id, @RequestParam Long userId) {
+    public ResponseEntity<String> deleteMyComment(@PathVariable Long id, @RequestParam Long userId) {
         commentService.deleteComment(id, userId);
         return ResponseEntity.ok("Deleted successfully");
     }

@@ -35,7 +35,7 @@
           <tr>
             <th width="80">ID</th>
             <th>Hồ Sơ Họa Sĩ</th>
-            <th >Tiểu Sử</th>
+            <th>Tiểu Sử</th>
             <th>Liên Kết User</th>
             <th class="text-end">Thao Tác</th>
           </tr>
@@ -127,10 +127,11 @@
 </template>
 
 <script setup lang="ts">
+/* --- 1. Imports --- */
 import axios from 'axios';
 import { ref, onMounted, computed } from 'vue';
 
-// Interfaces
+/* --- 2. Interfaces --- */
 interface Artist {
   id?: number;
   name: string;
@@ -139,7 +140,7 @@ interface Artist {
   userId?: number | null;
 }
 
-// State
+/* --- 3. State & Configuration --- */
 const artists = ref<Artist[]>([]);
 const loading = ref(false);
 const showModal = ref(false);
@@ -147,7 +148,7 @@ const modalMode = ref<'create' | 'edit'>('create');
 const formData = ref<Partial<Artist>>({});
 const searchQuery = ref('');
 
-// Computed Search
+/* --- 4. Computed Properties --- */
 const filteredArtists = computed(() => {
   if (!searchQuery.value) return artists.value;
   const lowerQuery = searchQuery.value.toLowerCase();
@@ -157,19 +158,63 @@ const filteredArtists = computed(() => {
   );
 });
 
-// Actions
+/* --- 5. API Actions (HTTP Requests) --- */
+
+// GET: Lấy danh sách (Public API)
 const fetchData = async () => {
   loading.value = true;
   try {
     const res = await axios.get('/api/artists');
     artists.value = res.data;
   } catch (e) {
-    console.error(e);
+    console.error("Lỗi tải dữ liệu:", e);
   } finally {
     loading.value = false;
   }
 };
 
+// POST/PUT: Thêm mới hoặc Cập nhật (Admin API)
+const saveData = async () => {
+  try {
+    // Chuẩn bị payload
+    const payload = {
+      ...formData.value,
+      userId: formData.value.userId ? Number(formData.value.userId) : null
+    };
+
+    if (modalMode.value === 'create') {
+      // Create -> POST /api/admin/artists
+      await axios.post('/api/admin/artists', payload);
+      alert('Thêm mới thành công!');
+    } else {
+      // Update -> PUT /api/admin/artists/{id}
+      await axios.put(`/api/admin/artists/${payload.id}`, payload);
+      alert('Cập nhật thành công!');
+    }
+
+    closeModal();
+    fetchData(); // Load lại danh sách
+  } catch (e) {
+    console.error(e);
+    alert("Có lỗi xảy ra khi lưu dữ liệu.");
+  }
+};
+
+// DELETE: Xóa họa sĩ (Admin API)
+const deleteItem = async (id: number) => {
+  if (confirm("Bạn có chắc chắn muốn xóa họa sĩ này? (Các tác phẩm liên quan có thể bị ảnh hưởng)")) {
+    try {
+      // Delete -> DELETE /api/admin/artists/{id}
+      await axios.delete(`/api/admin/artists/${id}`);
+      fetchData();
+    } catch (e) {
+      console.error(e);
+      alert("Không thể xóa (Có thể do ràng buộc dữ liệu hoặc lỗi server).");
+    }
+  }
+};
+
+/* --- 6. UI & Helper Methods --- */
 const openModal = (mode: 'create' | 'edit', item?: Artist) => {
   modalMode.value = mode;
   if (mode === 'edit' && item) {
@@ -182,39 +227,10 @@ const openModal = (mode: 'create' | 'edit', item?: Artist) => {
 
 const closeModal = () => showModal.value = false;
 
-const saveData = async () => {
-  try {
-    const payload = {
-      ...formData.value,
-      userId: formData.value.userId ? Number(formData.value.userId) : null
-    };
-
-    if (modalMode.value === 'create') {
-      await axios.post('/api/artists', payload);
-      alert('Thêm mới thành công!');
-    } else {
-      await axios.put(`/api/artists/${payload.id}`, payload);
-      alert('Cập nhật thành công!');
-    }
-    closeModal();
-    fetchData();
-  } catch (e) {
-    alert("Có lỗi xảy ra khi lưu dữ liệu.");
-  }
-};
-
-const deleteItem = async (id: number) => {
-  if (confirm("Bạn có chắc chắn muốn xóa họa sĩ này? (Các tác phẩm liên quan có thể bị ảnh hưởng)")) {
-    try {
-      await axios.delete(`/api/artists/${id}`);
-      fetchData();
-    } catch (e) {
-      alert("Không thể xóa (Có thể do ràng buộc dữ liệu).");
-    }
-  }
-};
-
-onMounted(() => fetchData());
+/* --- 7. Lifecycle Hooks --- */
+onMounted(() => {
+  fetchData();
+});
 </script>
 
 <style scoped>

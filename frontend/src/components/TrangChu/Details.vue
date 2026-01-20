@@ -10,10 +10,26 @@
     <div class="container-fluid content-container">
       <div class="row">
         <div class="col-lg-8 artwork-display-col">
-
-          <div class="artwork-frame">
+          <div
+              class="artwork-frame zoom-container"
+              ref="zoomContainer"
+              @mousemove="handleMouseMove"
+              @mouseleave="handleMouseLeave"
+          >
             <img :src="artwork.imageUrl" class="main-image" :alt="artwork.title">
+
+            <div
+                class="zoom-lens"
+                v-show="isZooming"
+                :style="{
+                top: lensTop + 'px',
+                left: lensLeft + 'px',
+                backgroundImage: `url(${artwork.imageUrl})`,
+                backgroundPosition: bgPos
+              }"
+            ></div>
           </div>
+
 
           <div v-if="relatedPosts.length > 0" class="related-post-container reveal-up">
             <h3 class="section-heading mb-4">Góc nhìn & Phê bình </h3>
@@ -46,7 +62,12 @@
 
             <div class="comment-input-box" v-if="userStore.user">
               <div class="user-info">
-                <img :src="userStore.user.avatarUrl || 'https://via.placeholder.com/32'" class="user-avatar-small" alt="Me">
+                <img
+                    :src="userStore.user.avatarUrl || `https://ui-avatars.com/api/?name=${userStore.user.fullName}&background=random&color=fff&size=128`"
+                    class="user-avatar-small"
+                    alt="Me"
+                >
+<!--                <img :src="userStore.user.avatarUrl || 'https://via.placeholder.com/32'" class="user-avatar-small" alt="Me">-->
                 <span class="user-name">Đang bình luận với tên: <strong>{{ userStore.user.fullName }}</strong></span>
               </div>
               <textarea
@@ -70,7 +91,11 @@
 
                 <div class="comment-item">
                   <div class="comment-avatar">
-                    <img :src="comment.userAvatar || `https://ui-avatars.com/api/?name=${comment.userName || 'User'}&background=random`" alt="Avatar">
+                    <img
+                        :src="comment.userAvatar || `https://ui-avatars.com/api/?name=${comment.userName || 'User'}&background=random&color=fff&size=128`"
+                        alt="Avatar"
+                    >
+<!--                    <img :src="comment.userAvatar || `https://ui-avatars.com/api/?name=${comment.userName || 'User'}&background=random`" alt="Avatar">-->
                   </div>
                   <div class="comment-content">
                     <div class="comment-header">
@@ -100,12 +125,16 @@
                     </div>
                   </div>
                 </div>
-
                 <div class="children-comments-wrapper" v-if="getChildren(comment.id).length > 0">
                   <div v-for="child in getChildren(comment.id)" :key="child.id" class="comment-item child-item">
                     <div class="comment-avatar">
-                      <img :src="child.userAvatar || `https://ui-avatars.com/api/?name=${child.userName || 'User'}&background=random`" alt="Avatar">
+                      <img
+                          :src="child.userAvatar || `https://ui-avatars.com/api/?name=${child.userName || 'User'}&background=random&color=fff&size=128`"
+                          alt="Avatar"
+                      >
+<!--                      <img :src="child.userAvatar || `https://ui-avatars.com/api/?name=${child.userName || 'User'}&background=random`" alt="Avatar">-->
                     </div>
+
                     <div class="comment-content">
                       <div class="comment-header">
                         <span class="c-name">{{ child.userName }}</span>
@@ -113,9 +142,31 @@
                       </div>
                       <p class="c-text">{{ child.content }}</p>
 
-                      <button v-if="canDelete(child)" class="btn-delete-cmt" @click="deleteComment(child.id)">
-                        Xóa
-                      </button>
+                      <div class="comment-actions mt-1">
+                        <button v-if="userStore.user" class="btn-reply-text" @click="prepareReplyChild(child, comment.id)">
+                          Trả lời
+                        </button>
+
+                        <button v-if="canDelete(child)" class="btn-delete-cmt ml-3" @click="deleteComment(child.id)">
+                          Xóa
+                        </button>
+                      </div>
+
+                      <div v-if="replyingToId === child.id" class="reply-input-box mt-2 fade-in">
+                        <textarea
+                            v-model="replyContent"
+                            class="comment-textarea small-textarea"
+                            placeholder="Viết câu trả lời..."
+                            ref="childReplyInput"
+                        ></textarea>
+                        <div class="d-flex justify-content-end mt-2">
+                          <button class="btn-submit-comment btn-sm" @click="submitReply(comment.id)" :disabled="!replyContent.trim()">
+                            Gửi trả lời
+                          </button>
+                          <button class="btn-cancel-reply" @click="toggleReplyBox(null)">Hủy</button>
+                        </div>
+                      </div>
+
                     </div>
                   </div>
                 </div>
@@ -155,9 +206,9 @@
               </div>
 
               <div class="artwork-stats-box">
-                <div class="stat-item"><span class="icon">👁</span> {{ artwork.viewCount || 0 }} Views</div>
+                <div class="stat-item"><span class="icon">👁</span> {{ stats.views }} Views</div>
                 <div class="stat-item"><span class="icon">♥</span> {{ stats.likes }} Likes</div>
-                <div class="stat-item"><span class="icon">↗</span> {{ artwork.shareCount || 0 }} Shares</div>
+                <div class="stat-item"><span class="icon">↗</span> {{ stats.shares }} Shares</div>
               </div>
 
             </div>
@@ -170,6 +221,11 @@
               <button class="btn-action-outline" :class="{ 'active-like': isLiked }" @click="toggleLike">
                 {{ isLiked ? '♥ Đã Yêu Thích' : '♡ Yêu Thích' }}
               </button>
+
+              <button class="btn-action-outline" @click="showShareModal = true">
+                ↗ Chia Sẻ
+              </button>
+
               <button class="btn-action-black" @click="showContactModal = true">
                 Liên hệ sở hữu
               </button>
@@ -200,10 +256,37 @@
         <div class="modal-body">
           <p>Bạn đang quan tâm đến tác phẩm: <strong>{{ artwork.title }}</strong></p>
           <div class="contact-info">
-            <div class="info-row"><span class="lbl">Email:</span><span class="val">lehoangson11041996@gmail.com</span></div>
-            <div class="info-row"><span class="lbl">Điện thoại:</span><span class="val">0898 988 818</span></div>
+            <div class="info-row"><span class="lbl">Email:</span><span class="val">tungtkkt.2025@gmail.com</span></div>
+            <div class="info-row"><span class="lbl">Điện thoại:</span><span class="val">0935 700 616</span></div>
           </div>
-          <a :href="`mailto:lehoangson11041996@gmail.com?subject=Quan tâm tác phẩm ${artwork.title}&body=Xin chào, tôi là ${userStore.user?.fullName || 'Khách'}. Tôi quan tâm đến tác phẩm này.`" class="btn-send-mail">✉️ Gửi Email Ngay</a>
+          <a :href="`mailto:tungtkkt.2025@gmail.com?subject=Quan tâm tác phẩm ${artwork.title}&body=Xin chào, tôi là ${userStore.user?.fullName || 'Khách'}. Tôi quan tâm đến tác phẩm này.`" class="btn-send-mail">✉️ Gửi Email Ngay</a>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="showShareModal" class="contact-modal-backdrop" @click.self="showShareModal = false">
+      <div class="contact-modal reveal-up share-modal-content">
+        <div class="modal-header">
+          <h3>Chia Sẻ Tác Phẩm</h3>
+          <button class="btn-close" @click="showShareModal = false">✕</button>
+        </div>
+        <div class="modal-body text-center">
+          <p class="mb-4">Lan tỏa vẻ đẹp của tác phẩm <strong>"{{ artwork.title }}"</strong> đến bạn bè.</p>
+
+          <div class="share-buttons-grid">
+            <button class="btn-share-item fb" @click="handleShare('FACEBOOK')">
+              <span class="icon">f</span> Facebook
+            </button>
+            <button class="btn-share-item tw" @click="handleShare('TWITTER')">
+              <span class="icon">𝕏</span> Twitter
+            </button>
+            <button class="btn-share-item zl" @click="handleShare('ZALO')">
+              <span class="icon">Z</span> Zalo
+            </button>
+            <button class="btn-share-item cp" @click="handleCopyLink">
+              <span class="icon">🔗</span> Sao chép Link
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -235,6 +318,7 @@ const replyContent = ref('');
 
 // Trạng thái chung
 const showContactModal = ref(false);
+const showShareModal = ref(false); // [MỚI]
 const expandedPostIds = ref({});
 const isLiked = ref(false);
 const stats = ref({ views: 0, likes: 0, shares: 0 });
@@ -282,28 +366,106 @@ const initData = async () => {
   }
 };
 
-// --- 2. STATS & LIKE ---
-// ĐÃ SỬA: Loại bỏ call API view/share (vì không có endpoint), giữ nguyên call API likes
+// --- 2. STATS & LIKE & SHARE (ĐÃ CẬP NHẬT) ---
 const fetchRealTimeStats = async (id) => {
   try {
-    // Chỉ gọi API Like như yêu cầu giữ logic cũ
-    const resLikes = await axios.get(`/api/likes/artwork/${id}/count`);
+    // Gọi API đếm Like và Share từ Backend
+    const [resLikes, resShares] = await Promise.all([
+      axios.get(`/api/likes/artwork/${id}/count`),
+      axios.get(`/api/shares/artwork/${id}/count`) // [MỚI] Gọi API share count
+    ]);
 
-    // Views và Shares lấy từ DTO của artwork
     stats.value = {
       views: artwork.value.viewCount || 0,
       likes: resLikes.data,
-      shares: artwork.value.shareCount || 0
+      shares: resShares.data // Cập nhật số share thật
     };
   } catch (e) {
     console.error("Lỗi stats", e);
-    // Fallback nếu lỗi like
+    // Fallback
     stats.value.likes = artwork.value.likeCount || 0;
     stats.value.views = artwork.value.viewCount || 0;
     stats.value.shares = artwork.value.shareCount || 0;
   }
 };
 
+// --- [LOGIC MỚI] XỬ LÝ SHARE ---
+const handleShare = async (platform) => {
+  const currentUrl = window.location.href;
+  let shareUrl = '';
+
+  // 1. Tạo link share tùy theo nền tảng
+  switch (platform) {
+    case 'FACEBOOK':
+      shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(currentUrl)}`;
+      break;
+    case 'TWITTER':
+      shareUrl = `https://twitter.com/intent/tweet?url=${encodeURIComponent(currentUrl)}&text=${encodeURIComponent('Xem tác phẩm này: ' + artwork.value.title)}`;
+      break;
+    case 'ZALO':
+      // Zalo thường cần copy link rồi paste, hoặc dùng zalo web share api (phức tạp hơn),
+      // ở đây ta mở tab Zalo Web hoặc copy link
+      shareUrl = `https://chat.zalo.me/`;
+      alert("Đã sao chép liên kết. Hãy dán vào Zalo để chia sẻ!");
+      await handleCopyLink();
+      break;
+  }
+
+  // 2. Gọi API ghi nhận lượt Share (Không cần chờ user share xong mới ghi nhận)
+  try {
+    await axios.post('/api/shares', {
+      userId: userStore.user ? userStore.user.id : null, // Nếu chưa login thì gửi null
+      targetType: 'ARTWORK',
+      targetId: artwork.value.id,
+      platform: platform
+    });
+    // Cập nhật lại số share hiển thị ngay lập tức
+    stats.value.shares++;
+  } catch (e) {
+    console.error("Lỗi ghi nhận share:", e);
+  }
+
+  // 3. Mở cửa sổ share (nếu không phải Zalo/Copy)
+  if (platform !== 'ZALO' && platform !== 'COPY' && shareUrl) {
+    window.open(shareUrl, '_blank', 'width=600,height=400');
+  }
+
+  showShareModal.value = false;
+};
+const prepareReplyChild = (childComment, rootParentId) => {
+  // 1. Mở khung nhập liệu tại vị trí của child
+  replyingToId.value = childComment.id;
+
+  // 2. Tự động tag tên người mình muốn trả lời
+  replyContent.value = `@${childComment.userName} `;
+
+  // 3. (Tùy chọn) Focus vào ô nhập liệu để gõ luôn
+  // setTimeout(() => {
+  //   const inputs = document.querySelectorAll('.small-textarea');
+  //   if(inputs.length > 0) inputs[inputs.length - 1].focus();
+  // }, 100);
+};
+const handleCopyLink = async () => {
+  try {
+    await navigator.clipboard.writeText(window.location.href);
+
+    // Ghi nhận share loại COPY
+    await axios.post('/api/shares', {
+      userId: userStore.user ? userStore.user.id : null,
+      targetType: 'ARTWORK',
+      targetId: artwork.value.id,
+      platform: 'COPY_LINK'
+    });
+    stats.value.shares++;
+
+    alert('Đã sao chép liên kết vào bộ nhớ tạm!');
+    showShareModal.value = false;
+  } catch (err) {
+    console.error('Không thể copy', err);
+  }
+};
+
+// --- CÁC HÀM CŨ GIỮ NGUYÊN ---
 const checkIfUserLiked = async (artworkId) => {
   if (!userStore.user) {
     isLiked.value = false;
@@ -333,7 +495,6 @@ const toggleLike = async () => {
   }
 };
 
-// --- 3. COMMENTS & REPLY (Giữ nguyên) ---
 const fetchComments = async (artworkId) => {
   try {
     const res = await axios.get(`/api/comments/artwork/${artworkId}`);
@@ -407,8 +568,39 @@ const deleteComment = async (commentId) => {
     alert("Không thể xóa bình luận.");
   }
 }
+// --- LOGIC ZOOM KÍNH LÚP ---
+const isZooming = ref(false);
+const zoomContainer = ref(null);
+const lensTop = ref(0);
+const lensLeft = ref(0);
+const bgPos = ref('0% 0%');
 
-// --- 4. POSTS (GIỮ NGUYÊN) ---
+const handleMouseMove = (e) => {
+  if (!zoomContainer.value) return;
+
+  isZooming.value = true;
+  const { left, top, width, height } = zoomContainer.value.getBoundingClientRect();
+
+  // 1. Lấy tọa độ chuột so với khung ảnh
+  let x = e.clientX - left;
+  let y = e.clientY - top;
+
+  // 2. Tính vị trí kính lúp (Căn giữa chuột)
+  // Giả sử kính lúp to 160px, thì trừ đi 80px để tâm kính nằm ngay mũi chuột
+  lensLeft.value = x - 80;
+  lensTop.value = y - 80;
+
+  // 3. Tính toán vị trí ảnh nền bên trong kính lúp
+  // Công thức: (Vị trí chuột / Kích thước ảnh) * 100%
+  let xPercent = (x / width) * 100;
+  let yPercent = (y / height) * 100;
+
+  bgPos.value = `${xPercent}% ${yPercent}%`;
+};
+
+const handleMouseLeave = () => {
+  isZooming.value = false;
+};
 const fetchRelatedPosts = async (artworkId) => {
   try {
     const res = await axios.get('/api/posts');
@@ -429,28 +621,92 @@ onMounted(() => { initData(); window.scrollTo(0,0); });
 </script>
 
 <style scoped>
-/* GIỮ NGUYÊN TOÀN BỘ CSS CŨ NHƯ YÊU CẦU */
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap');
 
+/* --- CẤU TRÚC CHUNG --- */
 .artwork-detail-page { background-color: #fdfdfd; min-height: 100vh; font-family: 'Inter', sans-serif; color: #222; padding-top: 80px; }
 .loading-text { font-size: 1.2rem; color: #666; margin-top: 100px; }
 .nav-back-container { padding: 20px 40px; border-bottom: 1px solid #eee; background: #fff; }
 .btn-back { background: none; border: none; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: #666; cursor: pointer; transition: color 0.3s; }
 .btn-back:hover { color: #000; }
 .content-container { padding: 0; }
-.artwork-display-col { background-color: #f4f4f4; padding: 60px 40px; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
-.artwork-frame { box-shadow: 0 30px 60px rgba(0,0,0,0.15); max-width: 90%; background: #fff; padding: 15px; margin-bottom: 60px; }
+
+/* --- CỘT HIỂN THỊ HÌNH ẢNH (BÊN TRÁI) --- */
+.artwork-display-col {
+  background-color: #f4f4f4; /* Nền tổng thể */
+  padding: 60px 40px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* KHUNG TRANH (Đã chỉnh sửa để nổi bật hơn) */
+.artwork-frame {
+  /* Tăng độ sâu bóng đổ để nổi bật trên nền */
+  box-shadow: 0 40px 80px rgba(0,0,0,0.5);
+  max-width: 90%;
+  /* Đổi nền khung tối hơn một chút hoặc giữ trắng tùy sở thích, ở đây mình giữ trắng làm bo viền */
+  background: #fff;
+  padding: 15px; /* Viền trắng giống bo tranh */
+  margin-bottom: 60px;
+  transition: transform 0.3s ease;
+}
+.artwork-frame:hover {
+  transform: scale(1.01); /* Phóng nhẹ khi di chuột vào */
+}
+
 .main-image { display: block; max-width: 100%; height: auto; max-height: 80vh; }
+
+/* --- BÀI VIẾT LIÊN QUAN --- */
 .related-post-container { width: 100%; max-width: 800px; margin-bottom: 50px; }
-.post-editorial-box { background: #fff; padding: 40px; border-radius: 4px; box-shadow: 0 5px 20px rgba(0,0,0,0.05); margin-bottom: 30px; }
+.post-editorial-box { background: #fff; padding: 40px; border-radius: 8px; box-shadow: 0 5px 20px rgba(0,0,0,0.05); margin-bottom: 30px; }
 .editorial-label { font-size: 11px; text-transform: uppercase; color: #999; margin-bottom: 10px; display: block; }
 .editorial-title { font-family: 'Playfair Display', serif; font-size: 1.8rem; margin-bottom: 15px; }
 .editorial-meta { font-size: 13px; color: #666; margin-bottom: 20px; display: flex; gap: 10px; }
 .editorial-body { font-size: 16px; line-height: 1.7; color: #333; text-align: justify; }
-.btn-read-full { background: transparent; border: 1px solid #333; padding: 8px 20px; text-transform: uppercase; font-size: 11px; cursor: pointer; transition: 0.3s; }
-.btn-read-full:hover { background: #333; color: #fff; }
-.artwork-info-col { padding: 60px 50px; background-color: #fff; border-left: 1px solid #eaeaea; }
-.info-sticky-wrapper { position: sticky; top: 100px; }
+
+/* Nút Đọc toàn bộ (Bo tròn) */
+.btn-read-full {
+  background: transparent;
+  border: 1px solid #333;
+  padding: 10px 25px;
+  text-transform: uppercase;
+  font-size: 11px;
+  cursor: pointer;
+  transition: 0.3s;
+  border-radius: 30px; /* Bo tròn */
+  font-weight: 600;
+}
+.btn-read-full:hover {
+  background: #f0f0f0; /* Xám nhẹ */
+  color: #000;
+  border-color: #000;
+}
+
+/* --- CỘT THÔNG TIN TÁC PHẨM (BÊN PHẢI - STICKY) --- */
+.artwork-info-col {
+  padding: 0; /* Reset padding để custom scrollbar sát lề */
+  background-color: #fff;
+  border-left: 1px solid #eaeaea;
+  height: calc(100vh - 80px); /* Chiều cao bằng màn hình trừ header */
+  position: sticky;
+  top: 80px;
+  overflow-y: auto; /* [QUAN TRỌNG] Cho phép cuộn dọc nếu nội dung dài */
+}
+
+/* Wrapper bên trong để tạo khoảng cách đệm */
+.info-sticky-wrapper {
+  padding: 60px 50px;
+  /* Không dùng position sticky ở đây nữa vì đã dùng ở cột cha */
+}
+
+/* Custom Scrollbar cho cột phải */
+.artwork-info-col::-webkit-scrollbar { width: 6px; }
+.artwork-info-col::-webkit-scrollbar-track { background: #f1f1f1; }
+.artwork-info-col::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
+.artwork-info-col::-webkit-scrollbar-thumb:hover { background: #999; }
+
 .museum-label { margin-bottom: 30px; border-bottom: 1px solid #111; padding-bottom: 20px; }
 .artist-name-heading { font-size: 1.2rem; text-transform: uppercase; color: #555; margin-bottom: 10px; }
 .artwork-title { font-family: 'Playfair Display', serif; font-size: 2.5rem; font-weight: 700; font-style: italic; margin-bottom: 20px; }
@@ -460,115 +716,162 @@ onMounted(() => { initData(); window.scrollTo(0,0); });
 .artwork-stats-box { display: flex; gap: 15px; margin-top: 15px; background: #f9f9f9; padding: 10px; border-radius: 4px; }
 .stat-item { font-size: 13px; color: #555; font-weight: 600; }
 .artwork-description { font-size: 15px; line-height: 1.6; color: #333; margin-bottom: 30px; text-align: justify; }
-.action-buttons { display: flex; gap: 10px; margin-bottom: 40px; }
-.btn-action-black { flex: 1; background: #111; color: #fff; border: 1px solid #111; padding: 12px; text-transform: uppercase; font-size: 12px; cursor: pointer; }
-.btn-action-outline { flex: 1; background: transparent; color: #111; border: 1px solid #111; padding: 12px; text-transform: uppercase; font-size: 12px; cursor: pointer; transition: 0.3s; }
-.btn-action-outline:hover { background: #f5f5f5; }
-.active-like { background: #e74c3c; border-color: #e74c3c; color: #fff; }
-.artist-mini-profile { display: flex; align-items: center; gap: 15px; padding: 20px; background: #f9f9f9; border-radius: 4px; }
+
+/* CÁC NÚT HÀNH ĐỘNG (LIKE, SHARE, CONTACT) - BO TRÒN */
+.action-buttons {
+  display: flex;
+  flex-direction: column; /* Xếp dọc trên mobile cho dễ bấm, desktop có thể row */
+  gap: 12px;
+  margin-bottom: 40px;
+}
+@media(min-width: 992px) {
+  .action-buttons { flex-direction: row; }
+}
+
+.btn-action-black {
+  flex: 1;
+  background: #111;
+  color: #fff;
+  border: 1px solid #111;
+  padding: 14px;
+  text-transform: uppercase;
+  font-size: 12px;
+  cursor: pointer;
+  border-radius: 30px; /* Bo tròn */
+  transition: all 0.3s ease;
+  font-weight: 600;
+}
+.btn-action-black:hover {
+  background: #333; /* Xám đậm hơn chút */
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+}
+
+.btn-action-outline {
+  flex: 1;
+  background: transparent;
+  color: #111;
+  border: 1px solid #ddd;
+  padding: 14px;
+  text-transform: uppercase;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border-radius: 30px; /* Bo tròn */
+  font-weight: 600;
+}
+.btn-action-outline:hover {
+  background: #f2f2f2; /* Xám nhẹ */
+  border-color: #bbb;
+  transform: translateY(-2px);
+}
+
+.active-like {
+  background: #fff0f0;
+  border-color: #e74c3c;
+  color: #e74c3c;
+}
+.active-like:hover {
+  background: #ffe6e6;
+}
+
+.artist-mini-profile { display: flex; align-items: center; gap: 15px; padding: 20px; background: #f9f9f9; border-radius: 8px; }
 .artist-avatar img { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; }
 .artist-info h4 { margin: 0; font-family: 'Playfair Display', serif; font-size: 16px; }
 .link-profile { font-size: 12px; color: #000; }
+
+/* --- BÌNH LUẬN --- */
 .comments-section-wrapper { width: 100%; max-width: 800px; margin-top: 20px; }
 .section-heading { font-family: 'Playfair Display', serif; font-size: 1.6rem; margin-bottom: 10px; }
 .divider-small { width: 40px; height: 3px; background: #111; margin-bottom: 20px; }
-.comment-input-box { background: #fff; padding: 20px; border: 1px solid #eee; margin-bottom: 30px; }
-.comment-textarea { width: 100%; border: none; border-bottom: 1px solid #ddd; padding: 10px 0; outline: none; }
-.btn-submit-comment { background: #111; color: #fff; border: none; padding: 8px 20px; font-size: 11px; text-transform: uppercase; margin-top: 10px; cursor: pointer; }
+.comment-input-box { background: #fff; padding: 20px; border: 1px solid #eee; margin-bottom: 30px; border-radius: 8px; }
+.comment-textarea { width: 100%; border: none; border-bottom: 1px solid #ddd; padding: 10px 0; outline: none; transition: border-color 0.3s; }
+.comment-textarea:focus { border-bottom-color: #000; }
+
+/* Nút Gửi Bình Luận (Bo tròn) */
+.btn-submit-comment {
+  background: #111;
+  color: #fff;
+  border: none;
+  padding: 10px 25px;
+  font-size: 11px;
+  text-transform: uppercase;
+  margin-top: 10px;
+  cursor: pointer;
+  border-radius: 30px; /* Bo tròn */
+  font-weight: 600;
+  transition: 0.3s;
+}
+.btn-submit-comment:hover {
+  background: #333;
+}
 .btn-submit-comment:disabled { background: #ccc; cursor: not-allowed; }
+
 .comment-item { display: flex; gap: 15px; padding: 20px 0; border-bottom: 1px solid #f5f5f5; }
 .comment-avatar img { width: 40px; height: 40px; border-radius: 50%; }
 .comment-content { flex: 1; }
 .c-name { font-weight: 600; font-size: 13px; }
 .c-date { font-size: 11px; color: #999; margin-left: 10px; }
 .c-text { font-size: 14px; color: #444; margin: 5px 0 0; }
-.btn-delete-cmt { font-size: 11px; color: #e74c3c; background: none; border: none; cursor: pointer; margin-top: 5px; padding: 0; }
+.btn-delete-cmt { font-size: 11px; color: #e74c3c; background: none; border: none; cursor: pointer; margin-top: 5px; padding: 0;margin-left: 15px; }
 .btn-delete-cmt:hover { text-decoration: underline; }
+
+/* --- MODAL & KHÁC --- */
 .contact-modal-backdrop { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 9999; display: flex; justify-content: center; align-items: center; }
-.contact-modal { background: #fff; width: 90%; max-width: 500px; border-radius: 8px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+.contact-modal { background: #fff; width: 90%; max-width: 500px; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
 .modal-header { padding: 20px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
 .modal-header h3 { margin: 0; font-family: 'Playfair Display', serif; font-size: 1.5rem; }
-.btn-close { background: none; border: none; font-size: 1.2rem; cursor: pointer; }
+.btn-close { background: none; border: none; font-size: 1.2rem; cursor: pointer; transition: 0.3s; }
+.btn-close:hover { color: #e74c3c; transform: rotate(90deg); }
 .modal-body { padding: 30px; }
 .contact-info { margin: 20px 0; background: #f9f9f9; padding: 15px; border-radius: 4px; }
 .info-row { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; }
-.btn-send-mail { display: block; width: 100%; padding: 12px; background: #0052cc; color: #fff; text-align: center; text-decoration: none; border-radius: 4px; font-weight: 600; }
+.btn-send-mail { display: block; width: 100%; padding: 12px; background: #0052cc; color: #fff; text-align: center; text-decoration: none; border-radius: 30px; font-weight: 600; transition: 0.3s; }
 .btn-send-mail:hover { background: #0041a3; }
 .reveal-up { animation: fadeInUp 0.6s ease-out; }
 @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Responsive Mobile */
 @media (max-width: 991px) {
-  .artwork-display-col { padding: 30px 15px; }
-  .artwork-info-col { border-left: none; padding: 30px 20px; }
-  .info-sticky-wrapper { position: static; }
+  .artwork-display-col { padding: 30px 15px; min-height: auto; }
+  .artwork-info-col {
+    border-left: none;
+    padding: 30px 20px;
+    height: auto; /* Mobile thì bỏ sticky */
+    position: static;
+    overflow-y: visible;
+  }
+  .info-sticky-wrapper { padding: 0; }
+  .action-buttons { flex-direction: column; }
 }
 
-/* ========================================= */
-/* CÁC CLASS BỔ SUNG CHO TÍNH NĂNG REPLY */
-/* ========================================= */
-.user-avatar-small {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  object-fit: cover;
-  margin-right: 10px;
-}
-.user-info {
-  display: flex;
-  align-items: center;
-  margin-bottom: 10px;
-}
-.children-comments-wrapper {
-  margin-left: 55px; /* Thụt vào bằng chiều rộng avatar + gap */
-}
-.child-item {
-  padding-top: 15px;
-  border-bottom: 1px dashed #eee; /* Phân biệt nhẹ */
-}
-.child-item:last-child {
-  border-bottom: none;
-}
-.btn-reply-text {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  color: #666;
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-}
-.btn-reply-text:hover {
-  text-decoration: underline;
-  color: #000;
-}
-.reply-input-box {
-  background: #fafafa;
-  padding: 10px;
-  border-radius: 4px;
-}
-.small-textarea {
-  background: #fff;
-  font-size: 13px;
-  padding: 8px;
-  height: 60px;
-}
-.btn-sm {
-  padding: 6px 15px;
-  font-size: 10px;
-}
-.btn-cancel-reply {
-  background: none;
-  border: none;
-  font-size: 11px;
-  color: #999;
-  margin-left: 10px;
-  cursor: pointer;
-}
-.btn-cancel-reply:hover {
-  color: #555;
-}
-.fade-in {
-  animation: fadeIn 0.3s ease-in;
-}
+/* Reply Styles */
+.user-avatar-small { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; margin-right: 10px; }
+.user-info { display: flex; align-items: center; margin-bottom: 10px; }
+.children-comments-wrapper { margin-left: 55px; }
+.child-item { padding-top: 15px; border-bottom: 1px dashed #eee; }
+.child-item:last-child { border-bottom: none; }
+.btn-reply-text { font-size: 11px; font-weight: 600; text-transform: uppercase; color: #666; background: none; border: none; padding: 0; cursor: pointer; }
+.btn-reply-text:hover { text-decoration: underline; color: #000; }
+.reply-input-box { background: #fafafa; padding: 10px; border-radius: 8px; }
+.small-textarea { background: #fff; font-size: 13px; padding: 8px; height: 60px; border-radius: 4px; border: 1px solid #eee; }
+.btn-sm { padding: 6px 15px; font-size: 10px; }
+.btn-cancel-reply { background: none; border: none; font-size: 11px; color: #999; margin-left: 10px; cursor: pointer; }
+.btn-cancel-reply:hover { color: #555; }
+.fade-in { animation: fadeIn 0.3s ease-in; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Share Modal */
+.share-buttons-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+.btn-share-item { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px; border: none; border-radius: 30px; font-weight: 600; color: #fff; cursor: pointer; transition: all 0.2s; }
+.btn-share-item:hover { opacity: 0.9; transform: translateY(-2px); }
+.btn-share-item .icon { font-size: 18px; }
+.fb { background: #1877f2; }
+.tw { background: #000; }
+.zl { background: #0068ff; }
+.cp { background: #666; }
+
+/* Zoom Lens */
+.zoom-container { position: relative; overflow: hidden; cursor: none; }
+.zoom-lens { position: absolute; width: 160px; height: 160px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.5); box-shadow: 0 0 10px rgba(0, 0, 0, 0.25), inset 0 0 20px rgba(0,0,0,0.2); background-repeat: no-repeat; background-size: 1000%; pointer-events: none; z-index: 10; }
 </style>

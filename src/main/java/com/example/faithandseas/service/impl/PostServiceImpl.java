@@ -118,4 +118,12 @@ public class PostServiceImpl implements PostService {
         }
         postRepository.deleteById(id);
     }
+
+
+    @Override
+    public List<PostDTO> getPostsByArtworkId(Long artworkId) {
+        return postRepository.findByArtworkId(artworkId).stream()
+                .map(PostMapper::toDTO)
+                .collect(Collectors.toList());
+    }
 }

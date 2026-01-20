@@ -38,8 +38,9 @@
                 <div class="stats-group">
                   <div class="stat-item">
                     <i class="fas fa-heart"></i>
-                    <span>{{ art.like_count || art.likeCount || 0 }}</span>
+                    <span>{{ likeCounts[art.id] || 0 }}</span>
                   </div>
+
                   <div class="stat-item">
                     <i class="fas fa-eye"></i>
                     <span>{{ art.view_count || art.viewCount || 0 }}</span>
@@ -94,53 +95,49 @@ import axios from 'axios';
 import { useRouter, useRoute } from 'vue-router';
 
 const router = useRouter();
-const route = useRoute(); // Dùng để bắt query params (?collection=...)
+const route = useRoute();
 
 // --- STATE ---
-const artworksData = ref([]); // Chứa dữ liệu lấy từ API
-const visibleCount = ref(5);  // Số lượng hiển thị ban đầu
+const artworksData = ref([]);
+const visibleCount = ref(5);
 const expandedIds = ref([]);
 const currentCollectionName = ref('');
 const loading = ref(false);
 
+// 👇 2. THÊM BIẾN NÀY ĐỂ LƯU SỐ LIKE
+const likeCounts = ref({});
+
 // --- FETCH DATA LOGIC ---
 const fetchArtworks = async () => {
-  // Lấy ID từ URL (Ví dụ: /artwork?collection=1)
   const collectionId = route.query.collection;
-
   loading.value = true;
-  artworksData.value = []; // Reset dữ liệu cũ để tránh nhấp nháy
+  artworksData.value = [];
 
   try {
     let response;
-
     if (collectionId) {
-      // CASE 1: Có ID bộ sưu tập -> Gọi API lấy theo Collection
       console.log(`Đang tải dữ liệu cho Collection ID: ${collectionId}`);
       response = await axios.get(`/api/artworks/collection/${collectionId}`);
-
-      // Xử lý hiển thị tên bộ sưu tập trên Header
       if (response.data && response.data.length > 0) {
-        // Lấy tên bộ sưu tập từ phần tử đầu tiên trả về
         const firstItem = response.data[0];
         currentCollectionName.value = firstItem.collection_title || firstItem.collectionTitle;
       } else {
         currentCollectionName.value = 'Bộ sưu tập (Trống)';
       }
-
     } else {
-      // CASE 2: Không có ID -> Gọi API lấy tất cả
-      console.log("Đang tải tất cả tác phẩm (Mặc định)");
-      response = await axios.get('/api/artworks'); // Hoặc '/api/artworks/by-year'
-      currentCollectionName.value = ''; // Reset tên bộ sưu tập
+      console.log("Đang tải tất cả tác phẩm");
+      response = await axios.get('/api/artworks');
+      currentCollectionName.value = '';
     }
 
-    // Gán dữ liệu vào state
     artworksData.value = response.data;
-
-    // Reset lại số lượng hiển thị và chạy hiệu ứng
     visibleCount.value = 5;
-    nextTick(() => initScrollObserver());
+
+    // 👇 3. QUAN TRỌNG: Gọi hàm lấy Like ngay sau khi có danh sách
+    nextTick(() => {
+      initScrollObserver();
+      fetchLikesForVisibleItems();
+    });
 
   } catch (error) {
     console.error("Lỗi khi tải dữ liệu:", error);
@@ -150,32 +147,52 @@ const fetchArtworks = async () => {
   }
 };
 
-// --- WATCHER ---
-// Khi URL thay đổi (VD: bấm vào link bộ sưu tập khác), tự động load lại dữ liệu
+// 👇 4. HÀM MỚI: Gọi API đếm Like chính xác cho từng bức tranh
+const fetchLikesForVisibleItems = async () => {
+  // Chỉ lấy like cho những bức tranh ĐANG HIỂN THỊ để đỡ lag
+  const itemsToFetch = visibleArtworks.value;
+
+  // Dùng Promise.all để gọi song song cho nhanh
+  await Promise.all(itemsToFetch.map(async (art) => {
+    // Nếu đã lấy rồi thì thôi, chưa lấy thì gọi API
+    if (likeCounts.value[art.id] !== undefined) return;
+
+    try {
+      // Gọi đúng API em bảo là chạy đúng
+      const res = await axios.get(`/api/likes/artwork/${art.id}/count`);
+      likeCounts.value[art.id] = res.data;
+    } catch (e) {
+      console.error(`Lỗi lấy like artwork ${art.id}`, e);
+      likeCounts.value[art.id] = 0;
+    }
+  }));
+};
+
+// --- COMPUTED & WATCHERS ---
 watch(() => route.query.collection, () => {
   fetchArtworks();
 });
 
-// --- COMPUTED ---
-// Cắt danh sách để hiển thị dần (Client-side Pagination)
 const visibleArtworks = computed(() => {
   return artworksData.value.slice(0, visibleCount.value);
 });
 
 // --- HELPER FUNCTIONS ---
-
 const goToDetail = (id) => {
   router.push({ name: 'Detail', params: { id: id } });
 };
 
 const clearFilter = () => {
-  // Xóa query param để về trang tất cả tác phẩm
   router.push({ name: 'Artwork' });
 };
 
 const loadMore = () => {
   visibleCount.value += 5;
-  nextTick(() => initScrollObserver());
+  nextTick(() => {
+    initScrollObserver();
+    // 👇 5. Khi bấm xem thêm, nhớ gọi tiếp hàm lấy Like
+    fetchLikesForVisibleItems();
+  });
 };
 
 const toggleReadMore = (id) => {
@@ -194,13 +211,11 @@ const initScrollObserver = () => {
     });
   }, { threshold: 0.1 });
 
-  // Delay nhẹ để DOM render xong mới gắn observer
   setTimeout(() => {
     document.querySelectorAll('.reveal-element').forEach(el => observer.observe(el));
   }, 100);
 };
 
-// --- LIFECYCLE ---
 onMounted(() => {
   fetchArtworks();
 });
@@ -209,7 +224,7 @@ onMounted(() => {
 <style scoped>
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@300;400;500&display=swap');
 
-/* --- GIỮ NGUYÊN TOÀN BỘ CSS CŨ CỦA ANH --- */
+/* --- GIỮ NGUYÊN CSS CŨ --- */
 .detail-link-wrapper { margin-top: 30px; }
 .btn-minimal-arrow { background: none; border: none; padding: 0; display: inline-flex; align-items: center; cursor: pointer; position: relative; transition: all 0.4s ease; }
 .btn-minimal-arrow .text { font-family: 'Inter', sans-serif; font-size: 13px; text-transform: uppercase; letter-spacing: 2px; font-weight: 500; color: #111; margin-right: 15px; transition: all 0.4s ease; }
@@ -235,7 +250,13 @@ onMounted(() => {
 .main-title { font-family: 'Playfair Display', serif; font-size: 3.5rem; color: #111; font-style: italic; margin-bottom: 20px; }
 .header-line { width: 60px; height: 2px; background-color: #111; margin: 0 auto; }
 .artwork-item { margin-bottom: 120px; }
-.image-wrapper { position: relative; width: 100%; height: 500px; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.08); border-radius: 2px; cursor: pointer; }
+.image-wrapper {
+  position: relative;
+  width: 100%;
+  height: 500px;
+  overflow: hidden;
+  box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+  border-radius: 2px; cursor: pointer; }
 .artwork-img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
 .image-wrapper:hover .artwork-img { transform: scale(1.05); }
 .interaction-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.1); opacity: 0; transition: opacity 0.3s ease; display: flex; flex-direction: column; justify-content: space-between; padding: 20px; }

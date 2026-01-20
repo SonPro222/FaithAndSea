@@ -1,38 +1,52 @@
 <template>
   <nav class="navbar navbar-expand-lg navbar-light bg-transparent main-navbar fixed-top"
-       :class="{ 'nav-hidden': isNavHidden }">
+       :class="{ 'nav-hidden': isNavHidden, 'mobile-menu-active': isMobileMenuOpen }">
     <div class="container-fluid px-lg-5">
-      <router-link to="/" class="navbar-brand logo">ART GALLERY.</router-link>
 
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+      <router-link to="/" class="navbar-brand p-0" @click="closeMobileMenu">
+        <img
+            src="https://res.cloudinary.com/dboqvs1mt/image/upload/v1768643065/tunglogo_lodfkn.png"
+            alt="Logo"
+            class="nav-logo-img"
+        >
+      </router-link>
+
+      <button
+          class="navbar-toggler border-0"
+          type="button"
+          @click="toggleMobileMenu"
+          aria-label="Toggle navigation"
+      >
         <span class="navbar-toggler-icon"></span>
       </button>
 
-      <div class="collapse navbar-collapse" id="navbarNav">
+      <div class="collapse navbar-collapse" :class="{ 'show': isMobileMenuOpen }" id="navbarNav">
+
         <div class="nav-center-container mx-auto">
           <ul class="navbar-nav nav-menu">
             <li class="nav-item">
-              <router-link to="/" class="nav-link">Trang chủ</router-link>
+              <router-link to="/" class="nav-link" @click="closeMobileMenu">Trang chủ</router-link>
             </li>
-            <li class="nav-item">
-              <router-link to="/artist" class="nav-link">Họa sĩ</router-link>
+            <li class="nav-item lg-ml-20">
+              <router-link to="/artist" class="nav-link" @click="closeMobileMenu">Họa sĩ</router-link>
             </li>
-            <li class="nav-item">
-              <router-link to="/favorite" class="nav-link">Yêu Thích</router-link>
+            <li class="nav-item lg-ml-20">
+              <router-link to="/favorite" class="nav-link" @click="closeMobileMenu">Yêu Thích</router-link>
             </li>
-            <li class="nav-item" v-if="userStore.user && userStore.user.role === 'ADMIN'">
-              <router-link to="/admin" class="nav-link">Quản Trị</router-link>
+            <li class="nav-item lg-ml-20" v-if="userStore.user && userStore.user.role === 'ADMIN'">
+              <router-link to="/admin" class="nav-link" @click="closeMobileMenu">Quản Trị</router-link>
             </li>
           </ul>
         </div>
 
-        <div class="nav-right-actions d-flex align-items-center">
+        <div class="nav-right-actions d-flex align-items-center mt-3 mt-lg-0">
 
           <div class="search-box me-3" style="position: relative;">
             <input
                 v-model="searchQuery"
                 type="text"
                 class="form-control-sm border-0 border-bottom search-input"
+                :class="{ 'mobile-search-visible': isMobileMenuOpen }"
                 placeholder="Tìm kiếm..."
                 @input="handleInput"
                 @focus="handleInput"
@@ -55,6 +69,7 @@
                 </div>
               </div>
             </div>
+
             <div v-if="showDropdown && searchQuery && searchResults.length === 0 && !loading" class="search-dropdown-custom p-2 text-center text-muted">
               <small style="font-size: 11px;">Không tìm thấy kết quả.</small>
             </div>
@@ -69,7 +84,7 @@
 
           <div v-else class="dropdown me-3">
             <div class="user-avatar-wrapper" data-bs-toggle="dropdown" aria-expanded="false">
-              <img :src="userStore.user.avatarUrl || 'https://via.placeholder.com/32'" alt="User" class="avatar-img">
+              <img :src="userStore.user?.avatarUrl || 'https://via.placeholder.com/32'" alt="User" class="avatar-img">
             </div>
 
             <ul class="dropdown-menu dropdown-menu-end custom-user-menu fade-up">
@@ -78,10 +93,7 @@
                 <div class="small text-muted" style="font-size: 11px;">{{ userStore.user.email }}</div>
               </li>
               <li><hr class="dropdown-divider"></li>
-<!--              <li><router-link to="/profile" class="dropdown-item">Hồ sơ cá nhân</router-link></li>-->
-
               <li><button class="dropdown-item text-danger" @click="handleLogout">Đăng xuất</button></li>
-
             </ul>
           </div>
 
@@ -89,8 +101,9 @@
       </div>
     </div>
   </nav>
-</template>
 
+  <div v-if="isMobileMenuOpen" class="mobile-overlay" @click="closeMobileMenu"></div>
+</template>
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
@@ -101,6 +114,18 @@ const router = useRouter();
 const userStore = useUserStore();
 const searchQuery = ref('');
 const isNavHidden = ref(false);
+
+// State mới để quản lý menu mobile
+const isMobileMenuOpen = ref(false);
+
+// --- MOBILE MENU LOGIC ---
+const toggleMobileMenu = () => {
+  isMobileMenuOpen.value = !isMobileMenuOpen.value;
+};
+
+const closeMobileMenu = () => {
+  isMobileMenuOpen.value = false;
+};
 
 // --- SEARCH LOGIC ---
 const searchResults = ref([]);
@@ -130,6 +155,8 @@ const selectResult = (item) => {
   showDropdown.value = false;
   searchQuery.value = '';
   searchResults.value = [];
+  closeMobileMenu(); // Đóng menu mobile khi chọn kết quả
+
   switch (item.type) {
     case 'ARTWORK': router.push({ name: 'Detail', params: { id: item.id } }); break;
     case 'POST': router.push({ name: 'Detail', params: { id: item.id } }); break;
@@ -148,18 +175,15 @@ const loginWithGoogle = () => {
   window.location.href = 'http://localhost:8080/oauth2/authorization/google';
 };
 
-// --- HÀM LOGOUT MỚI (QUAN TRỌNG) ---
 const handleLogout = () => {
-  // 1. Xóa thông tin user trong Pinia store (để UI cập nhật tạm thời)
   userStore.logout();
-
-  // 2. Chuyển hướng trình duyệt đến endpoint logout của Spring Security.
-  //    Backend sẽ xóa Cookie JSESSIONID và tự redirect về http://localhost:5173
   window.location.href = 'http://localhost:8080/api/auth/logout';
 };
 
 // --- SCROLL LOGIC ---
 const handleScroll = () => {
+  if (isMobileMenuOpen.value) return; // Không ẩn nav khi đang mở menu mobile
+
   if (window.scrollY > 100) isNavHidden.value = true;
   else isNavHidden.value = false;
 };
@@ -167,6 +191,7 @@ const handleScroll = () => {
 onMounted(() => {
   window.addEventListener('scroll', handleScroll);
   document.addEventListener('click', (e) => {
+    // Đóng dropdown search khi click ra ngoài
     if (e.target instanceof Element && !e.target.closest('.search-box')) {
       showDropdown.value = false;
     }
@@ -177,37 +202,155 @@ onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll);
 });
 </script>
-
 <style scoped>
-/* GIỮ NGUYÊN CSS CŨ */
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Inter:wght@300;400;500&display=swap');
 
-.search-dropdown-custom { position: absolute; top: 100%; right: 0; width: 320px; max-height: 400px; overflow-y: auto; background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.15); border-radius: 4px; z-index: 2000; margin-top: 10px; border: 1px solid #eee; padding: 5px 0; }
-.search-item-custom { display: flex; align-items: center; padding: 10px 15px; cursor: pointer; border-bottom: 1px solid #f9f9f9; transition: background 0.2s; }
+/* --- LOGO --- */
+.nav-logo-img {
+  height: 60px; /* Mặc định nhỏ hơn cho mobile */
+  width: auto;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  display: block;
+  transition: height 0.3s ease;
+}
+
+@media (min-width: 992px) {
+  .nav-logo-img { height: 70px; } /* Lớn hơn trên desktop */
+  .lg-ml-20 { margin-left: 20px; } /* Chỉ áp dụng margin left trên desktop */
+}
+
+/* --- NAVBAR CHUNG --- */
+.main-navbar {
+  padding: 0.8rem 0;
+  font-family: 'Inter', sans-serif;
+  z-index: 1050;
+  transition: all 0.4s ease;
+}
+.main-navbar.nav-hidden { opacity: 0; pointer-events: none; transform: translateY(-20px); }
+
+/* --- MENU ITEMS (Desktop) --- */
+.nav-menu .nav-link {
+  text-decoration: none;
+  color: #000 !important;
+  font-family: 'Playfair Display', serif;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 1.5px;
+  position: relative;
+  padding: 0.5rem 1.2rem;
+  text-transform: uppercase;
+}
+
+/* Hiệu ứng gạch chân chỉ cho Desktop */
+@media (min-width: 992px) {
+  .nav-menu .nav-link::after { content: ''; position: absolute; bottom: 0; left: 50%; width: 0; height: 1.5px; background-color: #000; transition: all 0.5s ease; transform: translateX(-50%); }
+  .nav-menu .nav-link:hover::after, .nav-menu .router-link-active::after { width: 70%; }
+}
+
+/* --- SEARCH BOX --- */
+.search-box { display: flex; align-items: center; }
+.search-input {
+  width: 0; opacity: 0;
+  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  outline: none; border-radius: 0;
+  background: transparent !important; color: #000;
+  border-bottom: 1px solid #000;
+}
+
+/* Desktop hover effect */
+@media (min-width: 992px) {
+  .search-box:hover .search-input, .search-input:focus { width: 180px; opacity: 1; padding: 0 10px; }
+}
+
+/* --- USER & BUTTONS --- */
+.action-btn { background: none; border: none; cursor: pointer; color: #000; display: flex; align-items: center; transition: all 0.3s ease; }
+.user-avatar-wrapper { width: 35px; height: 35px; border-radius: 50%; overflow: hidden; cursor: pointer; border: 1px solid #333; }
+.avatar-img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Dropdown Search Results */
+.search-dropdown-custom { position: absolute; top: 100%; right: 0; width: 320px; max-height: 400px; overflow-y: auto; background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.15); border-radius: 4px; z-index: 2000; margin-top: 10px; border: 1px solid #eee; }
+.search-item-custom { display: flex; align-items: center; padding: 10px; cursor: pointer; border-bottom: 1px solid #f9f9f9; }
 .search-item-custom:hover { background-color: #f5f5f5; }
-.thumb-custom { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; margin-right: 12px; border: 1px solid #ddd; }
+.thumb-custom { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; margin-right: 10px; }
 .info-custom { flex: 1; overflow: hidden; }
-.title-custom { font-family: 'Inter', sans-serif; font-size: 13px; font-weight: 600; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.desc-custom { font-family: 'Inter', sans-serif; font-size: 11px; color: #777; display: flex; align-items: center; gap: 5px; margin-top: 3px; }
+.title-custom { font-size: 13px; font-weight: 600; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.desc-custom { font-size: 11px; color: #777; margin-top: 2px; }
 .type-badge { background: #eee; color: #555; padding: 1px 4px; border-radius: 3px; font-size: 9px; text-transform: uppercase; font-weight: bold; }
 
-.main-navbar { padding: 1.5rem 0; font-family: 'Inter', sans-serif; z-index: 1050; transition: opacity 0.6s ease, transform 0.6s ease; opacity: 1; transform: translateY(0); }
-.main-navbar.nav-hidden { opacity: 0; pointer-events: none; transform: translateY(-20px); }
-.logo { font-family: 'Playfair Display', serif; font-weight: 800; font-size: 26px; letter-spacing: -1px; color: #000 !important; }
-.nav-menu .nav-link { text-decoration: none; color: #000 !important; font-family: 'Playfair Display', serif; font-size: 16px; font-weight: 500; letter-spacing: 1.5px; position: relative; padding: 0.5rem 1.2rem; text-transform: uppercase; }
-.nav-menu .nav-link::after { content: ''; position: absolute; bottom: 0; left: 50%; width: 0; height: 1.5px; background-color: #000; transition: all 0.5s ease; transform: translateX(-50%); }
-.nav-menu .nav-link:hover::after, .nav-menu .router-link-active::after { width: 70%; }
-.search-box { display: flex; align-items: center; }
-.search-input { width: 0; opacity: 0; transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1); outline: none; border-radius: 0; background: transparent !important; color: #000; border-bottom: 1px solid #000; }
-.search-box:hover .search-input, .search-input:focus { width: 180px; opacity: 1; padding: 0 10px; }
-.action-btn { background: none; border: none; cursor: pointer; color: #000; display: flex; align-items: center; transition: all 0.3s ease; }
-.action-btn:hover { transform: translateY(-2px); opacity: 0.6; }
-@media (max-width: 991px) { .navbar-collapse { background: rgba(255, 255, 255, 0.95); padding: 20px; border-radius: 10px; margin-top: 15px; } .search-input { width: 120px; opacity: 1; color: #000; } }
+/* --- MOBILE SPECIFIC STYLES --- */
+@media (max-width: 991px) {
+  /* Menu Container */
+  .navbar-collapse {
+    position: fixed;
+    top: 75px; /* Chiều cao header mobile khoảng 75px */
+    left: 0;
+    right: 0;
+    background: #fff; /* Nền trắng đặc, không trong suốt */
+    padding: 20px;
+    border-bottom: 1px solid #eee;
+    box-shadow: 0 10px 20px rgba(0,0,0,0.05);
+    max-height: 80vh;
+    overflow-y: auto;
+    z-index: 1060;
+  }
 
-.user-avatar-wrapper { width: 35px; height: 35px; border-radius: 50%; overflow: hidden; cursor: pointer; border: 1px solid #333; transition: transform 0.3s ease; }
-.user-avatar-wrapper:hover { transform: scale(1.1); }
-.avatar-img { width: 100%; height: 100%; object-fit: cover; }
-.custom-user-menu { border: none; border-radius: 0; box-shadow: 0 10px 30px rgba(0,0,0,0.1); font-family: 'Inter', sans-serif; font-size: 13px; margin-top: 15px; }
-.custom-user-menu .dropdown-item { padding: 8px 20px; transition: all 0.2s; }
-.custom-user-menu .dropdown-item:hover { background-color: #f5f5f5; padding-left: 25px; }
+  /* Menu Items */
+  .nav-menu .nav-link {
+    padding: 12px 0;
+    border-bottom: 1px solid #f0f0f0;
+    width: 100%;
+    display: block;
+    text-align: center; /* Căn giữa cho đẹp trên mobile */
+  }
+
+  /* Search Box Mobile Fix */
+  .nav-right-actions {
+    margin-top: 20px;
+    justify-content: center; /* Căn giữa các action */
+    width: 100%;
+  }
+
+  .search-box {
+    position: relative;
+    width: 100%;
+    max-width: 250px; /* Giới hạn chiều rộng trên mobile */
+    margin-right: 15px !important;
+  }
+
+  /* Hiển thị ô tìm kiếm luôn trên mobile khi mở menu */
+  .search-input.mobile-search-visible {
+    width: 100%;
+    opacity: 1;
+    padding: 5px 10px;
+  }
+
+  /* Search Dropdown Mobile Fix */
+  .search-dropdown-custom {
+    position: fixed; /* Fixed để thoát khỏi container cha */
+    left: 20px;
+    right: 20px;
+    width: auto;
+    top: 180px; /* Vị trí tương đối dưới ô search */
+    max-height: 50vh;
+  }
+}
+
+/* Mobile Overlay Background */
+.mobile-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0,0,0,0.5);
+  z-index: 1040; /* Nằm dưới navbar nhưng trên content */
+  backdrop-filter: blur(2px);
+}
+
+/* Khi menu mở, navbar có nền trắng */
+.main-navbar.mobile-menu-active {
+  background-color: #fff !important;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+}
 </style>

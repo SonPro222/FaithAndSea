@@ -1,5 +1,6 @@
-package com.example.faithandseas.api;
+package com.example.faithandseas.api.user;
 
+import com.example.faithandseas.dto.ArtworkDTO;
 import com.example.faithandseas.dto.UserDTO;
 import com.example.faithandseas.service.LikeService;
 import lombok.RequiredArgsConstructor;
@@ -32,5 +33,10 @@ public class LikeController {
     @GetMapping("/artwork/{artworkId}/users")
     public ResponseEntity<List<UserDTO>> getUsersWhoLiked(@PathVariable Long artworkId) {
         return ResponseEntity.ok(likeService.getUsersWhoLiked(artworkId));
+    }
+    @GetMapping("/user/{userId}")
+    public ResponseEntity<List<ArtworkDTO>> getLikedArtworks(@PathVariable Long userId) {
+        List<ArtworkDTO> list = likeService.getLikedArtworksByUserId(userId);
+        return ResponseEntity.ok(list);
     }
 }

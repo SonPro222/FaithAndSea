@@ -44,6 +44,9 @@ public class ArtWorkServiceImpl implements ArtWorkService {
     public ArtworkDTO getArtworkById(Long id) {
         Artwork artwork = artworkRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Artwork not found"));
+        artwork.setViewCount(
+                artwork.getViewCount() == null ? 1 : artwork.getViewCount() + 1
+        );
 
         ArtworkDTO dto = ArtworkMapper.toDTO(artwork);
         long count = likeRepository.countByTargetIdAndTargetType(id, TARGET_ARTWORK);
@@ -87,30 +90,32 @@ public class ArtWorkServiceImpl implements ArtWorkService {
 
         return ArtworkMapper.toDTO(artworkRepository.save(artwork));
     }
-
     @Override
     public ArtworkDTO updateArtwork(Long id, ArtworkDTO dto) {
-
-        Artwork artwork = artworkRepository.findById(id)
+        // 1. Tìm tác phẩm cũ trong DB
+        Artwork existingArtwork = artworkRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Artwork not found"));
 
+        // 2. Tìm Họa sĩ mới (nếu có đổi)
         Artist artist = artistRepository.findById(dto.getArtistId())
                 .orElseThrow(() -> new RuntimeException("Artist not found"));
 
+        // 3. Tìm BST mới (nếu có đổi)
         Collection collection = null;
         if (dto.getCollectionId() != null) {
-            collection = collectionRepository.findById(dto.getCollectionId())
-                    .orElseThrow(() -> new RuntimeException("Collection not found"));
+            collection = collectionRepository.findById(dto.getCollectionId()).orElse(null);
         }
 
-        artwork.setTitle(dto.getTitle());
-        artwork.setDescription(dto.getDescription());
-        artwork.setImageUrl(dto.getImageUrl());
-        artwork.setArtist(artist);
-        artwork.setCollection(collection);
+        // 4. GỌI HÀM UPDATE CỦA MAPPER ĐỂ CẬP NHẬT DỮ LIỆU
+        // (Lúc này nó sẽ gán cả Width, Height, Material... vào existingArtwork)
+        ArtworkMapper.updateEntity(existingArtwork, dto, artist, collection);
 
-        return ArtworkMapper.toDTO(artworkRepository.save(artwork));
+        // 5. Lưu xuống DB
+        Artwork savedArtwork = artworkRepository.save(existingArtwork);
+
+        return ArtworkMapper.toDTO(savedArtwork);
     }
+
 
     @Override
     public void deleteArtwork(Long id) {
@@ -171,6 +176,94 @@ public class ArtWorkServiceImpl implements ArtWorkService {
         profile.setTotalCollections((int) collectionCount); // Gán vào DTO
 
         return profile;
+    }
+    @Override
+    public List<ArtworkDTO> getLatestByYearCreated() {
+        return artworkRepository.findTop5ByOrderByYearCreatedDesc()
+                .stream()
+                .map(artwork -> {
+                    ArtworkDTO dto = ArtworkMapper.toDTO(artwork);
+
+                    // set like count
+                    long likeCount = likeRepository.countByTargetIdAndTargetType(
+                            artwork.getId(), TARGET_ARTWORK
+                    );
+                    dto.setLikeCount((int) likeCount);
+
+                    // artist name
+                    if (artwork.getArtist() != null) {
+                        dto.setArtistName(artwork.getArtist().getName());
+                    }
+
+                    return dto;
+                })
+                .toList();
+    }
+    @Override
+    public List<ArtworkDTO> getArtworksOrderByYearCreatedDesc() {
+        return artworkRepository.findAllByOrderByYearCreatedDesc()
+                .stream()
+                .map(artwork -> {
+                    ArtworkDTO dto = ArtworkMapper.toDTO(artwork);
+
+                    // like count
+                    long likeCount = likeRepository.countByTargetIdAndTargetType(
+                            artwork.getId(), TARGET_ARTWORK
+                    );
+                    dto.setLikeCount((int) likeCount);
+
+                    // artist name
+                    if (artwork.getArtist() != null) {
+                        dto.setArtistName(artwork.getArtist().getName());
+                    }
+
+                    return dto;
+                })
+                .toList();
+    }
+    @Override
+    public List<ArtworkDTO> getFeaturedArtworks() {
+        // Sửa tên hàm Repo để khớp với phương thức mới (có sắp xếp IdDesc để ổn định)
+        return artworkRepository.findByHeroDisplayOrderGreaterThanOrderByHeroDisplayOrderAscIdDesc(0)
+                .stream()
+                .map(artwork -> {
+                    ArtworkDTO dto = ArtworkMapper.toDTO(artwork);
+                    long likeCount = likeRepository.countByTargetIdAndTargetType(artwork.getId(), TARGET_ARTWORK);
+                    dto.setLikeCount((int) likeCount);
+                    if (artwork.getArtist() != null) dto.setArtistName(artwork.getArtist().getName());
+                    if (artwork.getCollection() != null) dto.setCollectionTitle(artwork.getCollection().getTitle());
+                    return dto;
+                })
+                .toList();
+    }
+
+    @Override
+    public void updateHeroDisplay(Long id, Integer order) {
+        Artwork artwork = artworkRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Artwork not found"));
+
+        // 1. Nếu lệnh là TẮT (gửi lên 0 hoặc null) -> Set về 0 luôn và thoát
+        if (order == null || order <= 0) {
+            artwork.setHeroDisplayOrder(0);
+            artworkRepository.save(artwork);
+            return;
+        }
+
+        // 2. Nếu lệnh là BẬT (Gán số thứ tự, ví dụ: 1)
+        // Tìm xem có thằng nào ĐANG giữ vị trí này không?
+        List<Artwork> others = artworkRepository.findByHeroDisplayOrder(order);
+
+        for (Artwork other : others) {
+            // Nếu tìm thấy thằng khác đang giữ số này -> Đá nó về 0 (để tránh trùng lặp)
+            if (!other.getId().equals(id)) {
+                other.setHeroDisplayOrder(0);
+                artworkRepository.save(other);
+            }
+        }
+
+        // 3. Gán số mới cho tác phẩm hiện tại
+        artwork.setHeroDisplayOrder(order);
+        artworkRepository.save(artwork);
     }
 }
 

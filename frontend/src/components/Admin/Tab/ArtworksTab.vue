@@ -25,7 +25,13 @@
         <div class="filters-bar" v-if="viewMode === 'list'">
           <div class="search-wrapper">
             <span class="search-icon">🔍</span>
-            <input v-model="searchQuery" type="text" class="search-input" placeholder="Tìm tác phẩm...">
+            <input
+                v-model="searchInput"
+                @input="handleSearch"
+                type="text"
+                class="search-input"
+                placeholder="Tìm tác phẩm..."
+            >
           </div>
 
           <select v-model="filterArtist" class="filter-select">
@@ -48,45 +54,63 @@
       </div>
     </div>
 
-    <div v-if="viewMode === 'list'" class="artworks-grid">
-      <div v-if="loading" class="col-12 text-center py-5 text-muted">
-        <div class="spinner"></div> Đang tải dữ liệu...
-      </div>
-
-      <div v-else v-for="art in filteredArtworks" :key="art.id" class="art-card">
-        <div class="card-thumb" @click="viewPosts(art)">
-          <img :src="art.imageUrl || 'https://via.placeholder.com/300x200'" loading="lazy">
-          <div class="card-overlay">
-            <span>Xem Bài Viết →</span>
-          </div>
+    <div v-if="viewMode === 'list'" class="artworks-grid-wrapper">
+      <div class="artworks-grid">
+        <div v-if="loading" class="col-12 text-center py-5 text-muted">
+          <div class="spinner"></div> Đang tải dữ liệu...
         </div>
 
-        <div class="card-body">
-          <h4 class="card-title" :title="art.title">{{ art.title }}</h4>
+        <div v-else v-for="art in paginatedArtworks" :key="art.id" class="art-card">
+          <div class="card-thumb" @click="viewPosts(art)">
+            <img :src="art.imageUrl || 'https://via.placeholder.com/300x200'" loading="lazy">
+            <div class="card-overlay">
+              <span>Xem Bài Viết →</span>
+            </div>
+          </div>
 
-          <div class="art-meta">
-            <span class="meta-item">{{ art.medium || 'N/A' }}</span>
-            <span class="dot">•</span>
-            <span class="meta-item">{{ art.widthCm }}x{{ art.heightCm }}cm</span> </div>
+          <div class="card-body">
+            <h4 class="card-title" :title="art.title">{{ art.title }}</h4>
 
-          <div class="tags-container">
+            <div class="art-meta">
+              <span class="meta-item">{{ art.medium || 'N/A' }}</span>
+              <span class="dot">•</span>
+              <span class="meta-item">{{ art.widthCm }}x{{ art.heightCm }}cm</span> </div>
+
+            <div class="tags-container">
             <span class="badge-tag artist" v-if="getArtistName(art.artistId)">
               🎨 {{ getArtistName(art.artistId) }}
             </span>
-            <span class="badge-tag collection" v-if="art.collectionId">
+              <span class="badge-tag collection" v-if="art.collectionId">
               📂 BST #{{ art.collectionId }}
             </span>
-          </div>
+              <span class="badge-tag hero" v-if="art.heroDisplayOrder && art.heroDisplayOrder > 0">
+                  ⭐ Slide #{{ art.heroDisplayOrder }}
+                   </span>
 
-          <div class="card-footer-actions">
-            <button class="btn-icon edit" @click="openModal('edit', art)">✎</button>
-            <button class="btn-icon delete" @click="deleteItem(art.id)">×</button>
+            </div>
+
+            <div class="card-footer-actions">
+              <button class="btn-icon edit" @click="openModal('edit', art)">✎</button>
+              <button class="btn-icon delete" @click="deleteItem(art.id)">×</button>
+            </div>
           </div>
+        </div>
+
+        <div v-if="!loading && filteredArtworks.length === 0" class="col-12 text-center py-5 text-muted" style="grid-column: 1/-1;">
+          Không tìm thấy kết quả phù hợp.
         </div>
       </div>
 
-      <div v-if="!loading && filteredArtworks.length === 0" class="col-12 text-center py-5 text-muted">
-        Không tìm thấy kết quả phù hợp.
+      <div v-if="!loading && filteredArtworks.length > itemsPerPage" class="pagination-actions">
+
+        <button v-if="hasMoreItems" class="btn-load-more" @click="loadMore">
+          Xem thêm ({{ remainingItems }}) ↓
+        </button>
+
+        <button v-if="displayLimit > itemsPerPage" class="btn-collapse" @click="collapseList">
+          Thu gọn ↑
+        </button>
+
       </div>
     </div>
 
@@ -197,11 +221,38 @@
               <label>Năm Sáng Tác</label>
               <input v-model="formData.yearCreated" type="number" class="form-control">
             </div>
+            <div class="form-group bg-light p-3 rounded mb-3 border">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <label class="mb-0 fw-bold">Hiển thị trên Hero Slide?</label>
 
+                <div class="form-check form-switch">
+                  <input
+                      class="form-check-input"
+                      type="checkbox"
+                      v-model="isHeroEnabled"
+                  >
+                </div>
+              </div>
+
+              <div v-if="isHeroEnabled">
+                <label class="small text-muted">Thứ tự ưu tiên (Số nhỏ hiện trước):</label>
+                <input
+                    v-model.number="formData.heroDisplayOrder"
+                    type="number"
+                    class="form-control form-control-sm"
+                    min="1"
+                    placeholder="Nhập số thứ tự (Vd: 1, 2, 3...)"
+                >
+              </div>
+              <div v-else class="small text-muted fst-italic">
+                Tác phẩm này sẽ không xuất hiện trên slide trang chủ.
+              </div>
+            </div>
             <div class="modal-footer">
               <button type="button" class="btn-cancel" @click="closeModal">Hủy</button>
               <button type="submit" class="btn-save">Lưu Dữ Liệu</button>
             </div>
+
           </form>
         </div>
       </div>
@@ -257,61 +308,129 @@
 </template>
 
 <script setup lang="ts">
+/* --- 1. Imports --- */
 import axios from 'axios';
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue'; // THÊM watch
 
-// --- State ---
+/* --- 2. Interfaces --- */
+interface Artist { id: number; name: string; }
+interface Collection { id: number; title: string; }
+interface Artwork {
+  id?: number;
+  title: string;
+  imageUrl: string;
+  artistId: number;
+  collectionId: number | null;
+  medium?: string;
+  material?: string;
+  widthCm?: number;
+  heightCm?: number;
+  depthCm?: number;
+  yearCreated?: number;
+  description?: string;
+  heroDisplayOrder?: number;
+}
+interface Post {
+  id?: number;
+  title: string;
+  content: string;
+  status: string;
+  artworkId?: number;
+  createdBy: number;
+  viewCount?: number;
+}
+
+/* --- 3. State & Configuration --- */
 const viewMode = ref<'list' | 'details'>('list');
 const loading = ref(false);
-const artworks = ref([]);
-const posts = ref([]);
-const artists = ref([]);
-const collections = ref([]);
-const selectedArt = ref(null);
 
-// Search & Filter
+// PAGINATION CONFIG
+const itemsPerPage = 9;
+const displayLimit = ref(itemsPerPage);
+
+const searchInput = ref('');
+let searchTimeout: any = null;
+let debounceTimer: ReturnType<typeof setTimeout>;
+// Data Lists
+const artworks = ref<Artwork[]>([]);
+const posts = ref<Post[]>([]);
+const artists = ref<Artist[]>([]);
+const collections = ref<Collection[]>([]);
+
+// Selection
+const selectedArt = ref<Artwork | null>(null);
+
+// Filters
 const searchQuery = ref('');
-const filterArtist = ref(null);
-const filterCollection = ref(null);
+const filterArtist = ref<number | null>(null);
+const filterCollection = ref<number | null>(null);
 
-// Modals
+// Modals State
 const showModal = ref(false);
 const showPostModal = ref(false);
 const modalMode = ref('create');
 const postModalMode = ref('create');
-const formData = ref<any>({}); // Dùng any để đỡ báo lỗi typescript
-const formPost = ref<any>({});
 
-// --- Computed Filters ---
+// Forms Data
+const formData = ref<Partial<Artwork>>({});
+const formPost = ref<Partial<Post>>({});
+const handleSearch = () => {
+  if (searchTimeout) clearTimeout(searchTimeout);
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    searchQuery.value = searchInput.value;
+  }, 300);
+};
+
+/* --- 4. Computed Properties --- */
 const filteredArtworks = computed(() => {
   let result = artworks.value;
 
-  // 1. Filter by Search
   if (searchQuery.value) {
     const q = searchQuery.value.toLowerCase();
     result = result.filter(a => a.title.toLowerCase().includes(q));
   }
-
-  // 2. Filter by Artist
   if (filterArtist.value) {
     result = result.filter(a => a.artistId === filterArtist.value);
   }
-
-  // 3. Filter by Collection
   if (filterCollection.value) {
     result = result.filter(a => a.collectionId === filterCollection.value);
   }
-
   return result;
 });
 
-// --- Helpers ---
-const getArtistName = (id) => {
-  const artist = artists.value.find(a => a.id === id);
-  return artist ? artist.name : '';
+// NEW: Cắt danh sách để chỉ hiển thị số lượng cho phép
+const paginatedArtworks = computed(() => {
+  return filteredArtworks.value.slice(0, displayLimit.value);
+});
+
+// NEW: Kiểm tra còn item để load không
+const hasMoreItems = computed(() => {
+  return displayLimit.value < filteredArtworks.value.length;
+});
+
+// NEW: Đếm số lượng còn lại
+const remainingItems = computed(() => {
+  return filteredArtworks.value.length - displayLimit.value;
+});
+
+/* --- 5. Pagination Actions --- */
+const loadMore = () => {
+  displayLimit.value += itemsPerPage;
 };
 
-// --- API Actions ---
+const collapseList = () => {
+  displayLimit.value = itemsPerPage;
+  // Scroll nhẹ về đầu danh sách nếu muốn
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+// Reset phân trang khi filter thay đổi
+watch([searchQuery, filterArtist, filterCollection], () => {
+  displayLimit.value = itemsPerPage;
+});
+
+/* --- 6. API Actions (HTTP Requests) --- */
 const fetchData = async () => {
   loading.value = true;
   try {
@@ -323,91 +442,115 @@ const fetchData = async () => {
     artworks.value = resArt.data;
     artists.value = resArtist.data;
     collections.value = resColl.data;
-  } catch(e) { console.error(e); }
+  } catch(e) { console.error("Lỗi tải data:", e); }
   finally { loading.value = false; }
 };
 
-const viewPosts = async (art) => {
+// ... Các hàm CRUD giữ nguyên ...
+const saveData = async () => {
+  try {
+    const payload = {
+      ...formData.value,
+      collectionId: formData.value.collectionId || null,
+      heroDisplayOrder: formData.value.heroDisplayOrder || 0
+    };
+
+    if (modalMode.value === 'create') {
+      await axios.post('/api/admin/artworks', payload);
+    } else {
+      await axios.put(`/api/admin/artworks/${formData.value.id}`, payload);
+    }
+    alert("Lưu tác phẩm thành công!");
+    closeModal();
+    fetchData();
+  } catch(e) { console.error(e); alert("Lỗi lưu dữ liệu tác phẩm."); }
+};
+
+const deleteItem = async (id: number) => {
+  if(confirm("Xóa tác phẩm này? (Hành động này không thể hoàn tác)")) {
+    try {
+      await axios.delete(`/api/admin/artworks/${id}`);
+      fetchData();
+    }
+    catch(e) { alert("Không thể xóa (Có thể do ràng buộc dữ liệu)."); }
+  }
+};
+
+const viewPosts = async (art: Artwork) => {
   selectedArt.value = art;
   loading.value = true;
   try {
-    // Gọi API lấy bài viết theo Artwork ID (Nhớ backend phải có api này nha)
-    // Nếu chưa có, dùng cách lọc thủ công tạm thời:
     const res = await axios.get('/api/posts');
-    posts.value = res.data.filter(p => p.artworkId === art.id); // Lọc ở frontend cho chắc ăn nếu backend chưa kịp sửa
+    posts.value = res.data.filter((p: any) => p.artworkId === art.id);
     viewMode.value = 'details';
   } catch(e) { alert("Lỗi tải bài viết"); }
   finally { loading.value = false; }
 };
 
-const goBack = () => { viewMode.value = 'list'; fetchData(); };
+const savePost = async () => {
+  try {
+    const payload = { ...formPost.value, artwork: { id: selectedArt.value?.id } };
+    if (postModalMode.value === 'create') {
+      await axios.post('/api/admin/posts', payload);
+    } else {
+      await axios.put(`/api/admin/posts/${payload.id}`, payload);
+    }
+    alert("Lưu bài viết thành công!");
+    closePostModal();
+    if (selectedArt.value) viewPosts(selectedArt.value);
+  } catch(e) { console.error(e); alert("Lỗi lưu bài viết."); }
+};
 
-// --- CRUD Artwork ---
-const openModal = (mode: string, item: any) => {
+const deletePost = async (id: number) => {
+  if(confirm("Xóa bài viết này?")) {
+    try {
+      await axios.delete(`/api/admin/posts/${id}`);
+      if (selectedArt.value) viewPosts(selectedArt.value);
+    }
+    catch(e) { alert("Lỗi xóa bài viết."); }
+  }
+};
+
+/* --- 7. UI & Helper Methods --- */
+const getArtistName = (id: number) => {
+  const artist = artists.value.find(a => a.id === id);
+  return artist ? artist.name : '';
+};
+const goBack = () => { viewMode.value = 'list'; fetchData(); };
+const isHeroEnabled = computed({
+  get: () => (formData.value.heroDisplayOrder || 0) > 0,
+  set: (val: boolean) => {
+    if (val) {
+      const currentOrder = formData.value.heroDisplayOrder;
+      formData.value.heroDisplayOrder = (currentOrder && currentOrder > 0) ? currentOrder : 1;
+    } else {
+      formData.value.heroDisplayOrder = 0;
+    }
+  }
+});
+const openModal = (mode: string, item: any = null) => {
   modalMode.value = mode;
   if (mode === 'edit') {
-    formData.value = { ...item }; // Copy dữ liệu cũ vào form
+    formData.value = { ...item, heroDisplayOrder: item.heroDisplayOrder ?? 0 };
   } else {
-    // Reset form khi thêm mới
     formData.value = {
-      title: '', imageUrl: '', yearCreated: 2024, artistId: null, collectionId: null,
-      widthCm: null, heightCm: null, depthCm: null, material: '', medium: '', description: ''
+      title: '', imageUrl: '', yearCreated: 2024, artistId: null as any, collectionId: null,
+      widthCm: undefined, heightCm: undefined, depthCm: undefined, material: '', medium: '', description: '',
+      heroDisplayOrder: 0
     };
   }
   showModal.value = true;
 };
 const closeModal = () => showModal.value = false;
-
-const saveData = async () => {
-  try {
-    const payload = {
-      ...formData.value,
-      collectionId: formData.value.collectionId || null
-    };
-    if (modalMode.value === 'create') await axios.post('/api/artworks', payload);
-    else await axios.put(`/api/artworks/${formData.value.id}`, payload);
-    alert("Thành công!"); closeModal(); fetchData();
-  } catch(e) { alert("Lỗi lưu dữ liệu."); }
-};
-
-const deleteItem = async (id: number) => {
-  if(confirm("Xóa tác phẩm này? (Hành động này không thể hoàn tác)")) {
-    try { await axios.delete(`/api/artworks/${id}`); fetchData(); }
-    catch(e) { alert("Không thể xóa."); }
-  }
-};
-
-// --- CRUD Post ---
-const openPostModal = (mode: string, item: any) => {
+const openPostModal = (mode: string, item: any = null) => {
   postModalMode.value = mode;
-  if (mode === 'edit') {
-    formPost.value = { ...item };
-  } else {
-    formPost.value = { title: '', content: '', status: 'DRAFT', createdBy: 1 };
-  }
+  if (mode === 'edit') formPost.value = { ...item };
+  else formPost.value = { title: '', content: '', status: 'DRAFT', createdBy: 1 };
   showPostModal.value = true;
 };
 const closePostModal = () => showPostModal.value = false;
 
-const savePost = async () => {
-  try {
-    const payload = { ...formPost.value, artwork: { id: selectedArt.value.id } }; // Gắn ID tác phẩm vào bài viết
-    if (postModalMode.value === 'create') await axios.post('/api/posts', payload);
-    else await axios.put(`/api/posts/${payload.id}`, payload);
-    alert("Lưu bài viết thành công!");
-    closePostModal();
-    viewPosts(selectedArt.value); // Reload lại danh sách bài viết
-  } catch(e) { alert("Lỗi lưu bài viết."); }
-};
-
-const deletePost = async (id: number) => {
-  if(confirm("Xóa bài viết này?")) {
-    try { await axios.delete(`/api/posts/${id}`); viewPosts(selectedArt.value); }
-    catch(e) { alert("Lỗi xóa bài viết."); }
-  }
-};
-
-onMounted(() => fetchData());
+onMounted(() => { fetchData(); });
 </script>
 
 <style scoped>
@@ -431,13 +574,78 @@ onMounted(() => fetchData());
 .btn-create-new:hover { background: #0747a6; }
 .btn-back { background: #fff; border: 1px solid #e2e8f0; color: #64748b; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 13px; }
 
-/* --- Grid Layout --- */
-.artworks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
-.art-card { background: #fff; border-radius: 12px; border: 1px solid #f1f5f9; overflow: hidden; transition: transform 0.2s; display: flex; flex-direction: column; }
+/* --- Grid Layout & Pagination --- */
+.artworks-grid-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+.artworks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px;
+  min-height: 300px;
+}
+
+/* Pagination Buttons Styling */
+.pagination-actions {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.btn-load-more, .btn-collapse {
+  padding: 8px 24px;
+  border-radius: 30px; /* Bo tròn thanh mảnh */
+  border: 1px solid #cbd5e1;
+  background: white;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-load-more:hover, .btn-collapse:hover {
+  border-color: #0052cc;
+  color: #0052cc;
+  background: #f0f7ff;
+  transform: translateY(-1px);
+}
+
+.art-card { background: #fff;
+  border-radius: 12px;
+  border: 1px solid #f1f5f9;
+  overflow: hidden;
+  transition: transform 0.2s;
+  display: flex; flex-direction: column;
+  will-change: transform;
+  contain: layout paint;}
 .art-card:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0,0,0,0.05); }
 
-.card-thumb { height: 180px; overflow: hidden; position: relative; cursor: pointer; background: #f8fafc; }
-.card-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s; }
+.card-thumb {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  background: #f1f5f9;
+  overflow: hidden;
+  position: relative;
+  cursor: pointer;
+  contain: content;
+}
+
+.card-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s;
+  display: block;
+}
 .card-thumb:hover img { transform: scale(1.05); }
 .card-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.4); display: flex; justify-content: center; align-items: center; opacity: 0; transition: 0.2s; }
 .card-thumb:hover .card-overlay { opacity: 1; }

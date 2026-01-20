@@ -42,14 +42,15 @@ public class ViewLogServiceImpl implements ViewLogService {
 
     @Override
     public long getTotalArtworksViews() {
-        return viewLogRepository.countByTargetType(TYPE_ARTWORK);
-    }
 
+        return artworkRepository.getTotalSystemViews();
+    }
     @Override
     public long getViewsByArtwork(Long artworkId) {
-        return viewLogRepository.countByTargetIdAndTargetType(artworkId, TYPE_ARTWORK);
+        return artworkRepository.findById(artworkId)
+                .map(artwork -> (long) artwork.getViewCount())
+                .orElse(0L);
     }
-
     @Override
     public long getViewsByCollection(Long collectionId) {
         return viewLogRepository.countViewsByCollectionId(collectionId);

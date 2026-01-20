@@ -21,7 +21,7 @@ public class User {
     private String email;
     @Column(name = "full_name")
     private String fullName;
-    @Column(name = "avatar_url")
+    @Column(name = "avatar_url", length = 500)
     private String avatarUrl;
     @Column(name = "provider", nullable = false)
     private String provider;
@@ -31,7 +31,9 @@ public class User {
     private String role;
     @Column(name = "status", nullable = false)
     private String status = "ACTIVE";
-
-    @Column(name = "created_at")
+    @CreationTimestamp
+    @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+//    @Column(name = "created_at")
+//    private LocalDateTime createdAt;
 }

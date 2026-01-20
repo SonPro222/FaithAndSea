@@ -1,51 +1,79 @@
 <template>
-  <div class="admin-studio" style="margin-top: 7rem;">
-    <aside class="sidebar">
+  <div class="admin-studio " style="margin-top: 9rem;">
+    <div
+        v-if="isSidebarOpen"
+        class="sidebar-overlay"
+        @click="toggleSidebar"
+    ></div>
+
+    <aside class="sidebar" :class="{ 'open': isSidebarOpen }">
       <div class="brand">
         <h1>AG. STUDIO</h1>
         <span class="version">v1.0.0</span>
+        <button class="btn-close-sidebar d-md-none" @click="toggleSidebar">✕</button>
       </div>
 
-      <div class="nav-group">
-        <label>Tổng Quan</label>
-        <router-link to="/admin/dashboard" class="nav-link" active-class="active">
-          <span class="icon">📊</span> Bảng Điều Khiển
-        </router-link>
-      </div>
+      <div class="nav-scroll">
+        <div class="nav-group">
+          <label>Tổng Quan</label>
+          <router-link to="/admin/dashboard" class="nav-link" active-class="active" @click="closeOnMobile">
+            <span class="icon">📊</span> Bảng Điều Khiển
+          </router-link>
+        </div>
 
-      <div class="nav-group">
-        <label>Quản Lý Dữ Liệu</label>
-        <router-link to="/admin/users" class="nav-link" active-class="active">
-          <span class="icon">👥</span> Người Dùng
-        </router-link>
+        <div class="nav-group">
+          <label>Quản Lý Dữ Liệu</label>
+          <router-link to="/admin/users" class="nav-link" active-class="active" @click="closeOnMobile">
+            <span class="icon">👥</span> Người Dùng
+          </router-link>
 
-        <router-link to="/admin/artistsTab" class="nav-link" active-class="active">
-          <span class="icon">🎨</span> Họa Sĩ
-        </router-link>
+          <router-link to="/admin/artistsTab" class="nav-link" active-class="active" @click="closeOnMobile">
+            <span class="icon">🎨</span> Họa Sĩ
+          </router-link>
 
-        <router-link to="/admin/collectionsTab" class="nav-link" active-class="active">
-          <span class="icon">📂</span> Bộ Sưu Tập
-        </router-link>
+          <router-link to="/admin/collectionsTab" class="nav-link" active-class="active" @click="closeOnMobile">
+            <span class="icon">📂</span> Bộ Sưu Tập
+          </router-link>
 
-        <router-link to="/admin/artworksTab" class="nav-link" active-class="active">
-          <span class="icon">🖼</span> Tác Phẩm
-        </router-link>
+          <router-link to="/admin/artworksTab" class="nav-link" active-class="active" @click="closeOnMobile">
+            <span class="icon">🖼</span> Tác Phẩm
+          </router-link>
 
-        <router-link to="/admin/postsTab" class="nav-link" active-class="active">
-          <span class="icon">📝</span> Bài Viết
-        </router-link>
+          <router-link to="/admin/postsTab" class="nav-link" active-class="active" @click="closeOnMobile">
+            <span class="icon">📝</span> Bài Viết
+          </router-link>
+
+          <router-link to="/admin/designtitletab" class="nav-link" active-class="active" @click="closeOnMobile">
+            <span class="icon">✨</span> Tiêu Đề & Slogan
+          </router-link>
+
+          <router-link to="/admin/poster-manager" class="nav-link" active-class="active" @click="closeOnMobile">
+            <span class="icon">🖼️</span> Poster Triển Lãm
+          </router-link>
+
+          <router-link to="/admin/milestone" class="nav-link" active-class="active" @click="closeOnMobile">
+            <span class="icon">🚩</span> Chặng Đường
+          </router-link>
+        </div>
       </div>
     </aside>
 
     <main class="main-content">
       <header class="top-header">
-        <div class="breadcrumbs">
-          <span>Hệ Thống</span> / <span class="current">{{ pageTitle }}</span>
+        <div class="d-flex align-items-center gap-3">
+          <button class="btn-menu d-md-none" @click="toggleSidebar">
+            ☰
+          </button>
+
+          <div class="breadcrumbs d-none d-sm-block">
+            <span>Hệ Thống</span> / <span class="current">{{ pageTitle }}</span>
+          </div>
         </div>
+
         <div class="admin-actions">
           <div class="profile-mini">
             <img :src="userStore.user?.avatarUrl || 'https://via.placeholder.com/40'" alt="Admin">
-            <span>{{ userStore.user?.fullName || 'Admin' }}</span>
+            <span class="d-none d-sm-inline">{{ userStore.user?.fullName || 'Admin' }}</span>
           </div>
         </div>
       </header>
@@ -62,95 +90,186 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-import { useRoute } from 'vue-router'; // Dùng useRoute để lấy thông tin URL
+import { ref, computed } from 'vue';
+import { useRoute } from 'vue-router';
 import { useUserStore } from '@/stores/userStore';
 
 const route = useRoute();
 const userStore = useUserStore();
 
-// Tự động tính tiêu đề dựa trên đường dẫn hiện tại
-const pageTitle = computed(() => {
-  const path = route.path; // Ví dụ: /admin/users
+// State quản lý đóng mở menu mobile
+const isSidebarOpen = ref(false);
 
+const toggleSidebar = () => {
+  isSidebarOpen.value = !isSidebarOpen.value;
+};
+
+// Đóng menu khi click vào link (trải nghiệm tốt hơn trên mobile)
+const closeOnMobile = () => {
+  if (window.innerWidth < 768) {
+    isSidebarOpen.value = false;
+  }
+};
+
+const pageTitle = computed(() => {
+  const path = route.path;
   if (path.includes('dashboard')) return 'Bảng Thống Kê';
   if (path.includes('users')) return 'Quản Lý Người Dùng';
   if (path.includes('artists')) return 'Quản Lý Họa Sĩ';
   if (path.includes('collections')) return 'Bộ Sưu Tập';
   if (path.includes('artworks')) return 'Tác Phẩm';
   if (path.includes('posts')) return 'Bài Viết';
-
+  if (path.includes('poster')) return 'Poster Triển Lãm';
+  if (path.includes('milestone')) return 'Chặng Đường';
   return 'Quản Trị Hệ Thống';
 });
 </script>
+
 <style scoped>
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@300;400;500;600&display=swap');
 
-/* Sửa height thành min-height để nội dung không bị cắt nếu màn hình dài */
 .admin-studio {
   display: flex;
-  min-height: 100vh; /* Đổi height thành min-height */
+  min-height: 100vh;
   background-color: #f4f5f7;
   font-family: 'Inter', sans-serif;
   color: #172b4d;
+  position: relative;
+  /* Quan trọng: Fix lỗi khoảng trắng thừa trên mobile */
+  overflow-x: hidden;
 }
 
-/* --- SỬA SIDEBAR Ở ĐÂY --- */
+/* --- SIDEBAR --- */
 .sidebar {
   width: 260px;
   background: #ffffff;
   border-right: 1px solid #dfe1e6;
   display: flex;
   flex-direction: column;
-  padding: 24px 0;
-
-  /* Giữ cố định vị trí */
   position: fixed;
-  top: 7rem;
-
-  /* Thay đổi quan trọng: Bỏ bottom: 0, dùng height: fit-content */
-  /* bottom: 0;  <-- Xóa dòng cũ này đi */
-  height: fit-content; /* Chiều cao vừa khít nội dung */
-  max-height: calc(100vh - 9rem); /* Giới hạn chiều cao để không bị tràn nếu menu quá dài */
-
-  z-index: 100;
-  overflow-y: auto;
-
-  /* Trang trí thêm cho đẹp vì nó ngắn lại */
-  border-bottom: 1px solid #dfe1e6;
-  border-bottom-right-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.05); /* Đổ bóng nhẹ */
+  top: 0; bottom: 0; left: 0; /* Full height */
+  z-index: 1050;
+  transition: transform 0.3s ease;
+  /* Mặc định hiển thị trên desktop */
+  transform: translateX(0);
 }
 
-.brand { padding: 0 24px 30px; }
-.brand h1 { font-family: 'Playfair Display', serif; font-size: 22px; margin: 0; }
-.version { font-size: 11px; color: #97a0af; font-weight: 600; }
+.nav-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 0;
+}
+
+.brand {
+  padding: 20px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #f4f5f7;
+}
+.brand h1 { font-family: 'Playfair Display', serif; font-size: 20px; margin: 0; }
+.version { font-size: 10px; color: #97a0af; font-weight: 600; background: #f4f5f7; padding: 2px 6px; border-radius: 4px; }
+
 .nav-group { margin-bottom: 25px; }
 .nav-group label { display: block; padding: 0 24px 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #6b778c; }
-
 .nav-link { display: flex; align-items: center; gap: 12px; padding: 10px 24px; text-decoration: none; color: #42526e; font-size: 14px; font-weight: 500; border-left: 3px solid transparent; transition: 0.2s; }
 .nav-link:hover { background: #f4f5f7; color: #172b4d; }
 .nav-link.active { background: #ebecf0; color: #0052cc; border-left-color: #0052cc; font-weight: 600; }
 
-/* Main content */
+/* --- MAIN CONTENT --- */
 .main-content {
   flex: 1;
   display: flex;
   flex-direction: column;
-  margin-left: 260px;
-  min-height: calc(100vh - 7rem); /* Đảm bảo chiều cao tối thiểu */
-  overflow: visible; /* Để footer bên ngoài hiển thị được */
+  margin-left: 260px; /* Chừa chỗ cho sidebar trên desktop */
+  min-height: 100vh;
+  transition: margin-left 0.3s ease;
+  width: 100%;
 }
 
-.top-header { height: 60px; background: #fff; border-bottom: 1px solid #dfe1e6; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; }
-.content-body { flex: 1; padding: 30px; }
+.top-header {
+  height: 60px;
+  background: #fff;
+  border-bottom: 1px solid #dfe1e6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  position: sticky;
+  top: 0;
+  z-index: 900;
+}
 
-/* Animation */
-.fade-enter-active, .fade-leave-active { transition: opacity 0.2s ease; }
-.fade-enter-from, .fade-leave-to { opacity: 0; }
+.content-body {
+  flex: 1;
+  padding: 20px;
+  overflow-x: hidden; /* Tránh tràn ngang nội dung con */
+}
 
 /* Avatar Admin */
 .profile-mini { display: flex; align-items: center; gap: 10px; cursor: pointer; }
-.profile-mini img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 1px solid #dfe1e6; }
+.profile-mini img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1px solid #dfe1e6; }
 .profile-mini span { font-weight: 600; font-size: 14px; color: #172b4d; }
+
+/* --- MOBILE & RESPONSIVE CSS --- */
+@media (max-width: 768px) {
+  /* 1. Sidebar ẩn đi */
+  .sidebar {
+    transform: translateX(-100%);
+    width: 280px; /* Rộng hơn chút trên mobile để dễ ấn */
+  }
+
+  /* Khi mở menu */
+  .sidebar.open {
+    transform: translateX(0);
+    box-shadow: 5px 0 15px rgba(0,0,0,0.1);
+  }
+
+  /* 2. Main content tràn full màn hình */
+  .main-content {
+    margin-left: 0;
+  }
+
+  /* 3. Nút menu burger */
+  .btn-menu {
+    background: transparent;
+    border: none;
+    font-size: 24px;
+    cursor: pointer;
+    color: #42526e;
+    padding: 0;
+  }
+
+  /* 4. Nút đóng sidebar */
+  .btn-close-sidebar {
+    background: transparent;
+    border: none;
+    font-size: 20px;
+    color: #6b778c;
+  }
+
+  /* 5. Overlay che mờ nền */
+  .sidebar-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 1040;
+    backdrop-filter: blur(2px);
+  }
+
+  /* 6. Padding nội dung nhỏ lại */
+  .content-body {
+    padding: 15px;
+  }
+}
+
+/* --- FIX TABLE RESPONSIVE --- */
+/* Thêm class này vào style global hoặc scoped nếu muốn bảng không bị vỡ */
+:deep(.table-responsive) {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+:deep(.modern-table) {
+  min-width: 600px; /* Đảm bảo bảng không bị bóp méo, người dùng sẽ cuộn ngang */
+}
 </style>

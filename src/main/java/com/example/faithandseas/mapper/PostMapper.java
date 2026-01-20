@@ -19,11 +19,13 @@ public class PostMapper {
         // LOGIC CHỌN HÌNH ẢNH ĐẠI DIỆN
         if (entity.getArtwork() != null) {
             // Nếu bài viết về Tác phẩm -> Lấy ảnh tác phẩm
+            dto.setArtworkId(entity.getArtwork().getId());
             dto.setImageUrl(entity.getArtwork().getImageUrl());
             dto.setArtwork(ArtworkMapper.toDTO(entity.getArtwork()));
         }
+
         else if (entity.getCollection() != null) {
-            // Nếu bài viết về Bộ sưu tập -> Lấy ảnh thumbnail bộ sưu tập
+            dto.setCollectionId(entity.getCollection().getId());
             dto.setImageUrl(entity.getCollection().getThumbnailUrl());
             dto.setCollection(CollectionMapper.toDTO(entity.getCollection()));
         }

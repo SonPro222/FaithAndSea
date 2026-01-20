@@ -8,13 +8,13 @@ import java.math.BigDecimal;
 @Data
 public class ArtworkDTO {
 
-    // ===== GIỮ NGUYÊN CŨ =====
+    // ===== =====
     private Long id;
     private String title;
     private String description;
     private String imageUrl;
     private Integer viewCount;
-
+    private String artistAvatar;
     // Thêm thông tin Họa sĩ
     private Long artistId;
     private String artistName;
@@ -40,4 +40,5 @@ public class ArtworkDTO {
     private BigDecimal  depthCm;
 
     private Integer yearCreated;
+    private Integer heroDisplayOrder;
 }
